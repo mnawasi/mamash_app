@@ -109,67 +109,104 @@ class _AppLockPageState extends State<AppLockPage> {
     if (mounted) widget.onUnlocked();
   }
 
-  Widget _pinCircles() {
-    return GestureDetector(
-      onTap: () => _pinFocus.requestFocus(),
+  void _press(String d) {
+    if (_isVerifying || _pin.text.length >= 6) return;
+    setState(() {
+      _pin.text = _pin.text + d;
+      _error = null;
+    });
+    if (_pin.text.length == 6) _verify(_pin.text);
+  }
+
+  void _back() {
+    if (_isVerifying || _pin.text.isEmpty) return;
+    setState(() => _pin.text = _pin.text.substring(0, _pin.text.length - 1));
+  }
+
+  Widget _key(Widget child, VoidCallback? onTap) {
+    return InkWell(
+      customBorder: const CircleBorder(),
+      onTap: onTap,
       child: Container(
-        height: 64,
-        padding: const EdgeInsets.symmetric(horizontal: 22),
+        width: 76,
+        height: 76,
+        alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.04),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: _green.withValues(alpha: 0.3)),
+          shape: BoxShape.circle,
+          color: onTap == null ? Colors.transparent : Colors.white.withValues(alpha: 0.05),
+          border: onTap == null ? null : Border.all(color: _green.withValues(alpha: 0.25)),
         ),
-        child: Stack(
-          alignment: Alignment.centerLeft,
-          children: [
-            Positioned.fill(
-              child: TextField(
-                controller: _pin,
-                focusNode: _pinFocus,
-                autofocus: true,
-                obscureText: true,
-                keyboardType: TextInputType.number,
-                maxLength: 6,
-                showCursor: false,
-                enableInteractiveSelection: false,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                style: const TextStyle(color: Colors.transparent, fontSize: 1),
-                decoration: const InputDecoration(
-                  border: InputBorder.none,
-                  counterText: '',
-                  filled: false,
-                  fillColor: Colors.transparent,
-                  contentPadding: EdgeInsets.zero,
-                ),
-                onChanged: (v) {
-                  setState(() => _error = null);
-                  if (v.length == 6) _verify(v);
-                },
-              ),
-            ),
-            IgnorePointer(
-              child: Row(
-                children: [
-                  for (int i = 0; i < 6; i++)
-                    Container(
-                      margin: const EdgeInsets.only(right: 14),
-                      width: 16,
-                      height: 16,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: i < _pin.text.length
-                            ? Colors.white
-                            : Colors.transparent,
-                        border: Border.all(color: Colors.white70, width: 1.6),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
+        child: child,
       ),
+    );
+  }
+
+  Widget _digitRow(List<String> ds) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          for (final d in ds)
+            _key(
+              Text(d,
+                  style: const TextStyle(
+                      color: Colors.white, fontSize: 28, fontWeight: FontWeight.w600)),
+              () => _press(d),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _pinCircles() {
+    return Column(
+      children: [
+        Container(
+          height: 64,
+          padding: const EdgeInsets.symmetric(horizontal: 22),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.04),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: _green.withValues(alpha: 0.3)),
+          ),
+          child: Row(
+            children: [
+              for (int i = 0; i < 6; i++)
+                Container(
+                  margin: const EdgeInsets.only(right: 14),
+                  width: 16,
+                  height: 16,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: i < _pin.text.length ? Colors.white : Colors.transparent,
+                    border: Border.all(color: Colors.white70, width: 1.6),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        _digitRow(['1', '2', '3']),
+        _digitRow(['4', '5', '6']),
+        _digitRow(['7', '8', '9']),
+        Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              _key(const SizedBox.shrink(), null),
+              _key(
+                const Text('0',
+                    style: TextStyle(
+                        color: Colors.white, fontSize: 28, fontWeight: FontWeight.w600)),
+                () => _press('0'),
+              ),
+              _key(const Icon(Icons.backspace_outlined, color: Colors.white70), _back),
+            ],
+          ),
+        ),
+      ],
     );
   }
 

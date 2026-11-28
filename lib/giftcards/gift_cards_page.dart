@@ -291,6 +291,17 @@ class _GiftCardsPageState extends State<GiftCardsPage> {
     return name;
   }
 
+  Widget _ring(double size) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08), width: 22),
+      ),
+    );
+  }
+
   Future<void> _showMessage(GiftcardType t) async {
     final head = _msgHead[t]!;
     final i = _info[t]!;
@@ -298,49 +309,130 @@ class _GiftCardsPageState extends State<GiftCardsPage> {
     final name = await _senderName();
     if (!mounted) return;
     final ctrl = TextEditingController(text: _messages[t]);
+    final List<Color> grad = t == GiftcardType.mama
+        ? const [Color(0xFFB07A14), Color(0xFF3B2A06)]
+        : t == GiftcardType.lucky
+            ? const [Color(0xFF12906A), Color(0xFF062A22)]
+            : const [Color(0xFFB0245A), Color(0xFF3A0B2A)];
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: _panel,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-          side: const BorderSide(color: _line),
-        ),
-        content: SingleChildScrollView(
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+        child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(head[0], style: const TextStyle(fontSize: 48)),
-              const SizedBox(height: 8),
-              Text(head[1],
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                      color: i.color, fontSize: 21, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 12),
-              TextField(
-                controller: ctrl,
-                maxLines: null,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                    color: Colors.white70, fontSize: 14.5, height: 1.45),
-                decoration: const InputDecoration(
-                  border: InputBorder.none,
-                  filled: false,
-                  hintText: 'Write your message',
-                  hintStyle: TextStyle(color: Colors.white38),
+              Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(26),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: grad,
+                  ),
+                  border: Border.all(color: Colors.white24),
+                  boxShadow: [
+                    BoxShadow(
+                      color: grad.first.withValues(alpha: 0.45),
+                      blurRadius: 30,
+                      offset: const Offset(0, 12),
+                    ),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(26),
+                  child: Stack(
+                    children: [
+                      Positioned(right: -50, top: -50, child: _ring(170)),
+                      Positioned(left: -60, bottom: -60, child: _ring(190)),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  width: 40,
+                                  height: 40,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(11),
+                                    gradient: const LinearGradient(
+                                      colors: [Color(0xFF1FE5A0), Color(0xFF0E9B63)],
+                                    ),
+                                  ),
+                                  child: const Text('M',
+                                      style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 24,
+                                          fontWeight: FontWeight.w800,
+                                          fontStyle: FontStyle.italic)),
+                                ),
+                                const SizedBox(width: 10),
+                                const Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text('Mamash Pay',
+                                        style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w800)),
+                                    Text('GIFT CARD',
+                                        style: TextStyle(
+                                            color: Colors.white70,
+                                            fontSize: 10,
+                                            letterSpacing: 3)),
+                                  ],
+                                ),
+                                const Spacer(),
+                                Icon(i.icon, color: Colors.white70),
+                              ],
+                            ),
+                            const SizedBox(height: 20),
+                            Text(head[0], style: const TextStyle(fontSize: 46)),
+                            const SizedBox(height: 6),
+                            Text(head[1],
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w800)),
+                            const SizedBox(height: 12),
+                            Container(height: 1, color: Colors.white24),
+                            const SizedBox(height: 10),
+                            TextField(
+                              controller: ctrl,
+                              maxLines: null,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                  color: Colors.white, fontSize: 15, height: 1.5),
+                              decoration: const InputDecoration(
+                                border: InputBorder.none,
+                                filled: false,
+                                hintText: 'Write your message',
+                                hintStyle: TextStyle(color: Colors.white54),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(head[2].replaceAll('{name}', name),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontStyle: FontStyle.italic,
+                                    fontSize: 14)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(height: 6),
-              Text(head[2].replaceAll('{name}', name),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      color: Colors.white54,
-                      fontStyle: FontStyle.italic,
-                      fontSize: 13.5)),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               SizedBox(
                 width: double.infinity,
-                height: 50,
+                height: 52,
                 child: ElevatedButton(
                   onPressed: () {
                     _messages[t] = ctrl.text;
@@ -349,7 +441,7 @@ class _GiftCardsPageState extends State<GiftCardsPage> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _green,
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(25)),
+                        borderRadius: BorderRadius.circular(26)),
                   ),
                   child: const Text('Send Love Now \u{1F48C}',
                       style: TextStyle(
