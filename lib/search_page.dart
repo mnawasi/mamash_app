@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:mamash_app/survey_page.dart';
+import 'package:mamash_app/finance/finance_page.dart';
 import 'package:mamash_app/about_mamash_pay_page.dart';
 import 'package:mamash_app/add_money_page.dart';
 import 'package:mamash_app/ai/ai_assistant_page.dart';
@@ -177,6 +179,12 @@ class _SearchPageState extends State<SearchPage> {
     _Item(Icons.qr_code_scanner, 'Scan QR', 'Scan a code',
         'scan qr code camera',
         () => const ScanPage()),
+    _Item(Icons.assignment_turned_in, 'Survey', 'Earn rewards',
+        'survey earn reward questions',
+        () => const SurveyPage()),
+    _Item(Icons.bar_chart, 'Finance', 'Savings and goals',
+        'finance savings money manage',
+        () => const FinancePage()),
   ];
 
   @override

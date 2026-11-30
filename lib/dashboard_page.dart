@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:mamash_app/search_page.dart';
 import 'package:mamash_app/withdraw_page.dart';
 import 'dart:async';
@@ -42,6 +43,7 @@ class _DashboardPageState extends State<DashboardPage> {
   String _dollarAccountNumber = '';
   CountryConfig _country = CountryConfig.all[0];
   String _firstName = '';
+  ImageProvider? _photo;
   bool _verified = false;
 
   static const Color _green = Color(0xFF16C784);
@@ -58,6 +60,16 @@ class _DashboardPageState extends State<DashboardPage> {
     _listenWallets();
   }
 
+  ImageProvider? _photoFrom(Map<String, dynamic>? d) {
+    final ph = d?['photoBase64'];
+    if (ph is String && ph.isNotEmpty) {
+      try {
+        return MemoryImage(base64Decode(ph));
+      } catch (_) {}
+    }
+    return null;
+  }
+
   Future<void> _loadAccountNumbers() async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return;
@@ -68,6 +80,7 @@ class _DashboardPageState extends State<DashboardPage> {
         _dollarAccountNumber = doc.data()?['dollarAccountNumber'] ?? '';
         _country = CountryConfig.fromName(doc.data()?['country'] as String?);
         _firstName = _pickFirstName(doc.data());
+          _photo = _photoFrom(doc.data());
         final dd = doc.data();
         _verified = dd?['verified'] == true || dd?['isVerified'] == true || dd?['kycVerified'] == true;
       });
@@ -172,6 +185,7 @@ class _DashboardPageState extends State<DashboardPage> {
       setState(() {
         _country = c;
         _firstName = _pickFirstName(data);
+        _photo = _photoFrom(data);
         _nairaBalance = read(c.currencyCode);
         _dollarBalance = read(CountryConfig.secondaryFor(c).currencyCode);
       });
@@ -254,11 +268,14 @@ class _DashboardPageState extends State<DashboardPage> {
         Container(
           padding: const EdgeInsets.all(2),
           decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _green, width: 2)),
-          child: const CircleAvatar(
-            radius: 22,
-            backgroundColor: Color(0xFF1C1D20),
-            child: Icon(Icons.person, color: Colors.white70),
-          ),
+          child: CircleAvatar(
+              radius: 22,
+              backgroundColor: const Color(0xFF1C1D20),
+              backgroundImage: _photo,
+              child: _photo == null
+                  ? const Icon(Icons.person, color: Colors.white70)
+                  : null,
+            ),
         ),
         const SizedBox(width: 10),
         Expanded(
