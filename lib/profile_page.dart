@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import 'giftcards/gift_cards_page.dart';
 import 'dart:convert';
 import 'package:image_picker/image_picker.dart';
@@ -278,6 +279,10 @@ class _ProfilePageState extends State<ProfilePage> {
       }, SetOptions(merge: true));
       if (!mounted) return;
       setState(() => _photoImage = MemoryImage(bytes));
+      try {
+        final sp = await SharedPreferences.getInstance();
+        await sp.setString('saved_photo', base64Encode(bytes));
+      } catch (_) {}
       _msg('Profile photo updated');
     } catch (_) {
       _msg('Could not update your photo. Please try again.');
@@ -295,6 +300,10 @@ class _ProfilePageState extends State<ProfilePage> {
       }, SetOptions(merge: true));
       if (!mounted) return;
       setState(() => _photoImage = null);
+      try {
+        final sp = await SharedPreferences.getInstance();
+        await sp.remove('saved_photo');
+      } catch (_) {}
       _msg('Photo removed');
     } catch (_) {
       _msg('Could not remove your photo. Please try again.');

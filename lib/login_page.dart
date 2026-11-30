@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -19,6 +20,17 @@ Future<void> rememberLogin(String phone, String email) async {
   } catch (_) {}
 }
 
+Future<void> rememberPhoto(String? b64) async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    if (b64 == null || b64.isEmpty) {
+      await prefs.remove('saved_photo');
+    } else {
+      await prefs.setString('saved_photo', b64);
+    }
+  } catch (_) {}
+}
+
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
@@ -35,6 +47,7 @@ class _LoginPageState extends State<LoginPage> {
   final _pinFocus = FocusNode();
   String? _savedPhone;
   String? _savedEmail;
+  String? _savedPhoto;
   bool _loading = false;
 
   @override
@@ -58,6 +71,7 @@ class _LoginPageState extends State<LoginPage> {
       setState(() {
         _savedPhone = prefs.getString(_kSavedPhone);
         _savedEmail = prefs.getString(_kSavedEmail);
+        _savedPhoto = prefs.getString('saved_photo');
       });
     } catch (_) {}
   }
@@ -67,11 +81,13 @@ class _LoginPageState extends State<LoginPage> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_kSavedPhone);
       await prefs.remove(_kSavedEmail);
+      await prefs.remove('saved_photo');
     } catch (_) {}
     if (!mounted) return;
     setState(() {
       _savedPhone = null;
       _savedEmail = null;
+      _savedPhoto = null;
       _pin.clear();
     });
   }
@@ -156,6 +172,7 @@ class _LoginPageState extends State<LoginPage> {
       final cred = await FirebaseAuth.instance
           .signInWithEmailAndPassword(email: email, password: pin);
       var phone = raw;
+      String? photo;
       try {
         final doc = await FirebaseFirestore.instance
             .collection('users')
@@ -164,8 +181,11 @@ class _LoginPageState extends State<LoginPage> {
         final d = doc.data();
         final p = (d?['phoneNumber'] ?? d?['phone']) as String?;
         if (p != null && p.trim().isNotEmpty) phone = p.trim();
+        final ph = d?['photoBase64'];
+        if (ph is String && ph.isNotEmpty) photo = ph;
       } catch (_) {}
       await rememberLogin(phone, email);
+      await rememberPhoto(photo);
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(
         context,
@@ -373,7 +393,7 @@ class _LoginPageState extends State<LoginPage> {
           ),
           SafeArea(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(22, 14, 22, 130),
+              padding: const EdgeInsets.fromLTRB(22, 14, 22, 210),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -425,7 +445,33 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 44),
+                  const SizedBox(height: 28),
+                  Center(
+                    child: Container(
+                      width: 96,
+                      height: 96,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0xFF0B1F1A),
+                        border: Border.all(color: _green, width: 3),
+                        boxShadow: [
+                          BoxShadow(
+                              color: _green.withValues(alpha: 0.35),
+                              blurRadius: 18),
+                        ],
+                        image: (_savedPhoto == null || _savedPhoto!.isEmpty)
+                            ? null
+                            : DecorationImage(
+                                image: MemoryImage(base64Decode(_savedPhoto!)),
+                                fit: BoxFit.cover),
+                      ),
+                      child: (_savedPhoto == null || _savedPhoto!.isEmpty)
+                          ? const Icon(Icons.person,
+                              color: Colors.white38, size: 54)
+                          : null,
+                    ),
+                  ),
+                  const SizedBox(height: 22),
                   RichText(
                     text: const TextSpan(
                       style: TextStyle(fontSize: 40, fontWeight: FontWeight.w800),
