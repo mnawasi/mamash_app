@@ -32,12 +32,12 @@ class _RewardsPageState extends State<RewardsPage> {
 
   // Sample vouchers for the UI. Replace with your real vouchers.
   static List<_Voucher> get _dataVouchers => [
-    _Voucher('${CountryConfig.current.label(40)}', 'Data Voucher', '${CountryConfig.current.label(3000)} available'),
-    _Voucher('${CountryConfig.current.label(10)}', 'Data Voucher', '${CountryConfig.current.label(1000)} available'),
+    _Voucher(CountryConfig.current.label(40), 'Data Voucher', '${CountryConfig.current.label(3000)} available'),
+    _Voucher(CountryConfig.current.label(10), 'Data Voucher', '${CountryConfig.current.label(1000)} available'),
   ];
   static List<_Voucher> get _bettingVouchers => [
-    _Voucher('${CountryConfig.current.label(50)}', 'Betting Voucher', '${CountryConfig.current.label(5000)} available'),
-    _Voucher('${CountryConfig.current.label(20)}', 'Betting Voucher', '${CountryConfig.current.label(2000)} available'),
+    _Voucher(CountryConfig.current.label(50), 'Betting Voucher', '${CountryConfig.current.label(5000)} available'),
+    _Voucher(CountryConfig.current.label(20), 'Betting Voucher', '${CountryConfig.current.label(2000)} available'),
   ];
 
   static const Color _bg = Color(0xFF03110F);

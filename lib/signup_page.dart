@@ -373,7 +373,7 @@ class _SignupState extends State<SignupPage> {
                 ],
               ),
             ),
-            if (trailing != null) trailing,
+            ?trailing,
           ],
         ),
       ),

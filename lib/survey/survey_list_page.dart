@@ -121,7 +121,7 @@ class SurveyListPage extends StatelessWidget {
                     return ListView.separated(
                       padding: const EdgeInsets.all(16),
                       itemCount: surveys.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 12),
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
                       itemBuilder: (context, index) {
                         final survey = surveys[index];
                         final completed = completedIds.contains(survey.id);

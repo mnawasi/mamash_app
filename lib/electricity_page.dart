@@ -196,7 +196,7 @@ class _ElectricityPageState extends State<ElectricityPage> {
                   ),
                   child: Row(
                     children: [
-                      Text('${CountryConfig.current.symbol}', style: TextStyle(color: Colors.white54, fontSize: 15)),
+                      Text(CountryConfig.current.symbol, style: TextStyle(color: Colors.white54, fontSize: 15)),
                       const SizedBox(width: 6),
                       Expanded(
                         child: TextField(

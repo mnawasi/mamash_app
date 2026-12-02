@@ -22,7 +22,6 @@ import 'ai/ai_assistant_page.dart';
 import 'notification_page.dart';
 import 'profile_page.dart';
 import 'wallet_page.dart';
-import 'finance/finance_page.dart';
 import 'flight_pay_page.dart';
 
 class DashboardPage extends StatefulWidget {
@@ -38,7 +37,7 @@ class _DashboardPageState extends State<DashboardPage> {
   static const int _unreadNotifications = 0;
 
   bool _balanceHidden = false;
-  int _selectedNavIndex = 0;
+  final int _selectedNavIndex = 0;
   String _accountNumber = '';
   String _dollarAccountNumber = '';
   CountryConfig _country = CountryConfig.all[0];

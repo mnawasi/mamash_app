@@ -116,8 +116,8 @@ class SavingsService {
         'type': type,
         'currency': currency,
         'amount': amount,
-        if (planId != null) 'planId': planId,
-        if (lockDays != null) 'lockDays': lockDays,
+        'planId': ?planId,
+        'lockDays': ?lockDays,
       });
 
   Future<Map<String, dynamic>> breakPlan(String planId) => _call('savingsBreak', {'planId': planId});

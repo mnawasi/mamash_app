@@ -526,7 +526,7 @@ class _BettingPageState extends State<BettingPage> {
             ),
             child: Row(
               children: [
-                Text('${CountryConfig.current.symbol}', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
+                Text(CountryConfig.current.symbol, style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
                 const SizedBox(width: 10),
                 Container(width: 1, height: 28, color: Colors.white24),
                 const SizedBox(width: 12),
