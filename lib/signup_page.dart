@@ -508,7 +508,7 @@ class _SignupState extends State<SignupPage> {
             Expanded(child: Container(height: 1, color: _line)),
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 12),
-              child: Text('MAMASH TECH', style: TextStyle(color: Color(0xFFB5C4C0), fontSize: 11.5, letterSpacing: 3)),
+              child: Text('MAMASH PAY', style: TextStyle(color: Color(0xFFB5C4C0), fontSize: 11.5, letterSpacing: 3)),
             ),
             Expanded(child: Container(height: 1, color: _line)),
           ],
