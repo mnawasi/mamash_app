@@ -27,6 +27,7 @@ class _SignupState extends State<SignupPage> {
   final _confirm = TextEditingController();
 
   CountryConfig? _country;
+  DateTime? _dob;
   String? _gender;
   bool _showPass = false;
   bool _showConfirm = false;
@@ -72,6 +73,11 @@ class _SignupState extends State<SignupPage> {
     if (_country == null) return _msg('Select your country');
     if (digits.length < 7 || digits.length > 11) return _msg('Enter a valid phone number');
     if (_gender == null) return _msg('Select your gender');
+    if (_dob == null) return _msg('Select your date of birth');
+    final nowD = DateTime.now();
+    var age = nowD.year - _dob!.year;
+    if (nowD.month < _dob!.month || (nowD.month == _dob!.month && nowD.day < _dob!.day)) age--;
+    if (age < 18) return _msg('You must be 18 or older to open an account');
     if (!RegExp(r'^\d{6}$').hasMatch(_password.text)) return _msg('PIN must be exactly 6 digits');
     if (_password.text != _confirm.text) return _msg('PINs do not match');
     if (!_agree) return _msg('Please agree to the Terms & Conditions');
@@ -98,6 +104,7 @@ class _SignupState extends State<SignupPage> {
           'country': c.name,
           'currency': c.currencyCode,
           'gender': _gender,
+          'dateOfBirth': _dobText(),
           'accountNumber': account,
           'createdAt': FieldValue.serverTimestamp(),
         });
@@ -271,6 +278,24 @@ class _SignupState extends State<SignupPage> {
     );
   }
 
+  String _dobText() {
+    final d = _dob;
+    if (d == null) return '';
+    return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _pickDob() async {
+    final now = DateTime.now();
+    final d = await showDatePicker(
+      context: context,
+      initialDate: _dob ?? DateTime(now.year - 25, 1, 1),
+      firstDate: DateTime(1900),
+      lastDate: now,
+      helpText: 'Date of birth',
+    );
+    if (d != null) setState(() => _dob = d);
+  }
+
   Widget _formCard() {
     final c = _country;
     return Container(
@@ -296,6 +321,14 @@ class _SignupState extends State<SignupPage> {
                 style: TextStyle(color: c == null ? const Color(0xFF8FA39E) : Colors.white, fontSize: 15)),
             onTap: _pickCountry,
             trailing: const Icon(Icons.keyboard_arrow_down, color: Colors.white70, size: 28),
+          ),
+          _shell(
+            Icons.cake_outlined,
+            'Date of Birth',
+            Text(_dob == null ? 'Select your date of birth' : '${_dob!.day.toString().padLeft(2, '0')}/${_dob!.month.toString().padLeft(2, '0')}/${_dob!.year}',
+                style: TextStyle(color: _dob == null ? const Color(0xFF8FA39E) : Colors.white, fontSize: 15)),
+            onTap: _pickDob,
+            trailing: const Icon(Icons.calendar_month, color: Colors.white70, size: 24),
           ),
           _shell(
             Icons.wc,
