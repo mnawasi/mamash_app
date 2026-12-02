@@ -31,6 +31,7 @@ class _PersonalInformationPageState extends State<PersonalInformationPage> {
   void initState() {
     super.initState();
     _load();
+    _loadDob();
   }
 
   @override
@@ -96,6 +97,53 @@ class _PersonalInformationPageState extends State<PersonalInformationPage> {
     });
   }
 
+  String _dob = '';
+  bool _dobLocked = false;
+
+  Future<void> _loadDob() async {
+    final u = FirebaseAuth.instance.currentUser;
+    if (u == null) return;
+    try {
+      final d = await FirebaseFirestore.instance.collection('users').doc(u.uid).get();
+      final v = (d.data()?['dateOfBirth'] ?? '').toString();
+      if (mounted && v.isNotEmpty) {
+        setState(() {
+          _dob = v;
+          _dobLocked = true;
+        });
+      }
+    } catch (_) {}
+  }
+
+  String _dobShow() {
+    final parts = _dob.split('-');
+    if (parts.length != 3) return 'Select date of birth';
+    return '${parts[2]}/${parts[1]}/${parts[0]}';
+  }
+
+  Future<void> _pickDob() async {
+    if (_dobLocked) return;
+    final now = DateTime.now();
+    final d = await showDatePicker(
+      context: context,
+      initialDate: DateTime(now.year - 25, 1, 1),
+      firstDate: DateTime(1900),
+      lastDate: now,
+      helpText: 'Date of birth',
+    );
+    if (d == null) return;
+    var age = now.year - d.year;
+    if (now.month < d.month || (now.month == d.month && now.day < d.day)) age--;
+    if (age < 18) {
+      setState(() => _error = 'You must be 18 or older to open an account');
+      return;
+    }
+    setState(() {
+      _error = '';
+      _dob = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    });
+  }
+
   Future<void> _save() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return setState(() => _error = 'Please log in again');
@@ -116,6 +164,7 @@ class _PersonalInformationPageState extends State<PersonalInformationPage> {
         'name': name,
         'gender': _gender,
         'address': _address.text.trim(),
+        if (_dob.isNotEmpty && !_dobLocked) 'dateOfBirth': _dob,
         if (full != null) ...{'phone': full, 'phoneNumber': full},
       }, SetOptions(merge: true));
       try {
@@ -240,6 +289,28 @@ class _PersonalInformationPageState extends State<PersonalInformationPage> {
                         ],
                       ),
                       Icons.wc,
+                    ),
+                  ),
+                  _label('Country'),
+                  _box(
+                    Text('${_country.flag}  ${_country.name}',
+                        style: const TextStyle(color: Colors.white, fontSize: 16)),
+                    Icons.public,
+                  ),
+                  _label('Date of Birth'),
+                  GestureDetector(
+                    onTap: _pickDob,
+                    child: _box(
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(_dob.isEmpty ? 'Select date of birth' : _dobShow(),
+                                style: TextStyle(color: _dob.isEmpty ? const Color(0xFF7D8DB0) : Colors.white, fontSize: 16)),
+                          ),
+                          Icon(_dobLocked ? Icons.lock_outline : Icons.calendar_month, color: Colors.white70),
+                        ],
+                      ),
+                      Icons.cake_outlined,
                     ),
                   ),
                   _label('Address'),
