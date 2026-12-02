@@ -264,7 +264,9 @@ class _DashboardPageState extends State<DashboardPage> {
   Widget _header() {
     return Row(
       children: [
-        Container(
+        GestureDetector(
+          onTap: () => _goTo(const ProfilePage()),
+          child: Container(
           padding: const EdgeInsets.all(2),
           decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _green, width: 2)),
           child: CircleAvatar(
@@ -275,6 +277,7 @@ class _DashboardPageState extends State<DashboardPage> {
                   ? const Icon(Icons.person, color: Colors.white70)
                   : null,
             ),
+        ),
         ),
         const SizedBox(width: 10),
         Expanded(
