@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'transaction_history_page.dart';
 
 class BuyDataPage extends StatefulWidget {
   const BuyDataPage({super.key});
@@ -433,7 +434,7 @@ class _BuyDataPageState extends State<BuyDataPage> {
         ),
         const SizedBox(width: 10),
         GestureDetector(
-          onTap: () => _msg('History coming soon...'),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => TransactionHistoryPage())),
           child: const Row(
             children: [
               Icon(Icons.history, color: Colors.white, size: 20),

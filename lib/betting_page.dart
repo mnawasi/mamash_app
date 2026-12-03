@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'transaction_history_page.dart';
 import 'package:flutter/services.dart';
 import 'country_config.dart';
 
@@ -173,7 +174,7 @@ class _BettingPageState extends State<BettingPage> {
           ),
         ),
         GestureDetector(
-          onTap: () => _msg('History coming soon...'),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => TransactionHistoryPage())),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(

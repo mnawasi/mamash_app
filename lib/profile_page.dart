@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:image_picker/image_picker.dart';
 import 'package:mamash_app/main_shell.dart';
 import 'package:flutter/material.dart';
+import 'cards/cards_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'wallet_page.dart';
@@ -177,7 +178,7 @@ class _ProfilePageState extends State<ProfilePage> {
           child: Text('My Profile', style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800)),
         ),
         GestureDetector(
-          onTap: () => _msg('Settings coming soon...'),
+          onTap: () => _goTo(const SecurityPage()),
           child: Container(
             width: 50,
             height: 50,
@@ -382,7 +383,7 @@ class _ProfilePageState extends State<ProfilePage> {
         Align(
           alignment: Alignment.centerRight,
           child: GestureDetector(
-            onTap: () => _msg('Edit profile coming soon...'),
+            onTap: () => _goTo(const PersonalInformationPage()),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
@@ -580,8 +581,8 @@ class _ProfilePageState extends State<ProfilePage> {
             () => _goTo(const TransactionLimitsPage())),
         tile(Icons.workspace_premium, const [Color(0xFF8B5CF6), Color(0xFF5B21B6)], 'VIP Tier', 'Tier $_tier',
             () => _goTo(const TransactionLimitsPage())),
-        tile(Icons.credit_card, const [Color(0xFF3B82F6), Color(0xFF1D4ED8)], 'Virtual Card', 'Coming Soon',
-            () => ShellNav.index.value = 3),
+        tile(Icons.credit_card, const [Color(0xFF3B82F6), Color(0xFF1D4ED8)], 'Virtual Card', 'Manage cards',
+            () => _goTo(const CardsPage())),
         tile(Icons.card_giftcard, const [Color(0xFFFFB23E), Color(0xFFB8740A)], 'Rewards', 'Get more',
             () => ShellNav.index.value = 1),
           ],

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'transaction_history_page.dart';
 import 'package:flutter/services.dart';
 
 class InternationalTransferPage extends StatefulWidget {
@@ -255,7 +256,7 @@ class _InternationalTransferPageState extends State<InternationalTransferPage> {
               style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w800)),
         ),
         GestureDetector(
-          onTap: () => _msg('History coming soon...'),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => TransactionHistoryPage())),
           child: const Row(
             children: [
               Icon(Icons.history, color: _green, size: 24),
