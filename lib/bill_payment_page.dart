@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'batch_b_pages.dart';
 import 'bill_requests_page.dart';
 import 'tv_subscription_page.dart';
 import 'airtime_page.dart';
@@ -100,7 +101,7 @@ class _BillPaymentPageState extends State<BillPaymentPage> {
                     const Text('Popular Bills',
                         style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
                     GestureDetector(
-                      onTap: () => _msg('All billers coming soon...'),
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AllBillersPage())),
                       child: const Row(
                         children: [
                           Text('View All', style: TextStyle(color: _green, fontSize: 15, fontWeight: FontWeight.w600)),
@@ -339,7 +340,7 @@ class _BillPaymentPageState extends State<BillPaymentPage> {
         ),
         const SizedBox(width: 10),
         GestureDetector(
-          onTap: () => _msg('Filters coming soon...'),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AllBillersPage())),
           child: Container(
             width: 58,
             height: 58,
@@ -510,7 +511,7 @@ class _BillPaymentPageState extends State<BillPaymentPage> {
                     Align(
                       alignment: Alignment.centerRight,
                       child: GestureDetector(
-                        onTap: () => _msg('AutoPay coming soon...'),
+                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AutoPayPage())),
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                           decoration: BoxDecoration(

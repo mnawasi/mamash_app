@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'batch_b_pages.dart';
 import 'transaction_history_page.dart';
 
 class BuyDataPage extends StatefulWidget {
@@ -656,7 +657,7 @@ class _BuyDataPageState extends State<BuyDataPage> {
               ),
               const SizedBox(width: 10),
               GestureDetector(
-                onTap: () => _msg('Add contact coming soon...'),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SavedContactsPage())),
                 child: Container(
                   height: 48,
                   padding: const EdgeInsets.symmetric(horizontal: 10),

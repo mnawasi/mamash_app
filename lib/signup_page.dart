@@ -1,5 +1,6 @@
 import 'package:mamash_app/login_page.dart';
 import 'package:flutter/material.dart';
+import 'batch_b_pages.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:mamash_app/main_shell.dart';
@@ -467,7 +468,7 @@ class _SignupState extends State<SignupPage> {
         const SizedBox(width: 12),
         const Text('I agree to the ', style: TextStyle(color: Colors.white, fontSize: 14)),
         GestureDetector(
-          onTap: () => _msg('Terms & Conditions coming soon'),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TermsPage())),
           child: const Text('Terms & Conditions',
               style: TextStyle(color: _green, fontSize: 14, fontWeight: FontWeight.w700)),
         ),

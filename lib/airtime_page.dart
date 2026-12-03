@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'batch_b_pages.dart';
 
 class AirtimePage extends StatefulWidget {
   const AirtimePage({super.key});
@@ -561,7 +562,7 @@ class _AirtimePageState extends State<AirtimePage> {
                     ),
                     const SizedBox(width: 10),
                     GestureDetector(
-                      onTap: () => _msg('Save contact coming soon...'),
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SavedContactsPage())),
                       child: Row(
                         children: [
                           Container(
