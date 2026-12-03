@@ -102,6 +102,16 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Flight booking requests: the owner creates a pending request and reads it. No edits.
+    match /users/{uid}/flightRequests/{rid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && request.resource.data.status == 'pending'
+        && request.resource.data.passengers is list
+        && request.resource.data.passengers.size() > 0
+        && request.resource.data.passengers.size() <= 9;
+      allow update, delete: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

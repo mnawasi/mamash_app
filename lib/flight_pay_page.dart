@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'flight_booking_page.dart';
 
 class FlightPayPage extends StatefulWidget {
   const FlightPayPage({super.key});
@@ -105,7 +106,21 @@ class _FlightPayPageState extends State<FlightPayPage> {
       _msg('Select a return date');
       return;
     }
-    _msg('Flight search coming soon...');
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => FlightRequestPage(
+          tripType: _tripType,
+          from: _from,
+          to: _to,
+          depart: _depart!,
+          ret: _tripType == 1 ? _return : null,
+          adults: _adults,
+          children: _children,
+          cabin: _cabin,
+        ),
+      ),
+    );
   }
 
   void _msg(String t) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
@@ -118,6 +133,14 @@ class _FlightPayPageState extends State<FlightPayPage> {
         backgroundColor: _bg,
         elevation: 0,
         iconTheme: const IconThemeData(color: Colors.white),
+        actions: [
+          IconButton(
+            tooltip: 'My flights',
+            icon: const Icon(Icons.receipt_long),
+            onPressed: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => const MyFlightsPage())),
+          ),
+        ],
         title: const Text('Flight Pay', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
       ),
       body: SingleChildScrollView(
