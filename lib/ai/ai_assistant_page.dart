@@ -687,6 +687,7 @@ class _FlagIcon extends StatelessWidget {
     switch (code) {
       case 'NG':
         return const Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(child: ColoredBox(color: Color(0xFF008751))),
             Expanded(child: ColoredBox(color: Colors.white)),
@@ -695,6 +696,7 @@ class _FlagIcon extends StatelessWidget {
         );
       case 'GH':
         return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Expanded(child: ColoredBox(color: Color(0xFFCE1126))),
             Expanded(
@@ -709,6 +711,7 @@ class _FlagIcon extends StatelessWidget {
         );
       case 'CA':
         return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Expanded(child: ColoredBox(color: Color(0xFFD52B1E))),
             Expanded(
@@ -726,6 +729,7 @@ class _FlagIcon extends StatelessWidget {
         return Stack(
           children: [
             Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: List.generate(
                 7,
                 (i) => Expanded(child: ColoredBox(color: i.isEven ? const Color(0xFFB22234) : Colors.white)),
