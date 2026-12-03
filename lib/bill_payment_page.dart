@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'bill_requests_page.dart';
+import 'tv_subscription_page.dart';
 import 'airtime_page.dart';
 import 'buy_data_page.dart';
 import 'profile_page.dart';
@@ -46,21 +48,21 @@ class _BillPaymentPageState extends State<BillPaymentPage> {
 
   List<_Bill> get _bills => [
         _Bill('Electricity', 'Pay for your PHCN/DisCo bill', Icons.lightbulb,
-            const [Color(0xFFFFB23E), Color(0xFFE8590C)], const Color(0xFFE8892E), () => Navigator.push(context, MaterialPageRoute(builder: (_) => ElectricityPage()))),
+            const [Color(0xFFFFB23E), Color(0xFFE8590C)], const Color(0xFFE8892E), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ElectricityPage()))),
         _Bill('Airtime', 'Top up all networks instantly', Icons.smartphone,
             const [Color(0xFF45A5FF), Color(0xFF1D5FE8)], const Color(0xFF2E7BE8), () => _goTo(const AirtimePage())),
         _Bill('Data', 'Buy data for all networks', Icons.wifi,
             const [Color(0xFF2BE07A), Color(0xFF0E9F4A)], const Color(0xFF1FB863), () => _goTo(const BuyDataPage())),
         _Bill('Cable TV', 'DSTV, GOTV, Startimes and more', Icons.tv,
-            const [Color(0xFFB36BFF), Color(0xFF6D28D9)], const Color(0xFF8B5CF6), () => _msg('Cable TV coming soon...')),
+            const [Color(0xFFB36BFF), Color(0xFF6D28D9)], const Color(0xFF8B5CF6), () => _goTo(TvSubscriptionPage())),
         _Bill('Internet', 'Pay for your internet subscription', Icons.router,
-            const [Color(0xFF3FC8FF), Color(0xFF0E8FE0)], const Color(0xFF1E9BD8), () => _msg('Internet coming soon...')),
+            const [Color(0xFF3FC8FF), Color(0xFF0E8FE0)], const Color(0xFF1E9BD8), () => _goTo(const BillRequestPage(category: 'Internet'))),
         _Bill('Water', 'Pay your water bills anytime', Icons.water_drop,
-            const [Color(0xFF4A9BFF), Color(0xFF1D4ED8)], const Color(0xFF2E6BE0), () => _msg('Water coming soon...')),
+            const [Color(0xFF4A9BFF), Color(0xFF1D4ED8)], const Color(0xFF2E6BE0), () => _goTo(const BillRequestPage(category: 'Water'))),
         _Bill('Education', 'School fees & other payments', Icons.school,
-            const [Color(0xFFFF6B6B), Color(0xFFD62828)], const Color(0xFFE04848), () => _msg('Education coming soon...')),
+            const [Color(0xFFFF6B6B), Color(0xFFD62828)], const Color(0xFFE04848), () => _goTo(const BillRequestPage(category: 'Education'))),
         _Bill('Insurance', 'Health, life & other policies', Icons.shield,
-            const [Color(0xFF3DDC84), Color(0xFF16A34A)], const Color(0xFF22B866), () => _msg('Insurance coming soon...')),
+            const [Color(0xFF3DDC84), Color(0xFF16A34A)], const Color(0xFF22B866), () => _goTo(const BillRequestPage(category: 'Insurance'))),
       ];
 
   @override
@@ -177,7 +179,7 @@ class _BillPaymentPageState extends State<BillPaymentPage> {
           ),
         ),
         GestureDetector(
-          onTap: () => _msg('History coming soon...'),
+          onTap: () => _goTo(const BillHistoryPage()),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             decoration: BoxDecoration(
@@ -439,7 +441,7 @@ class _BillPaymentPageState extends State<BillPaymentPage> {
           ),
           const SizedBox(width: 8),
           GestureDetector(
-            onTap: () => _msg('History coming soon...'),
+            onTap: () => _goTo(const BillHistoryPage()),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
               decoration: BoxDecoration(
@@ -596,8 +598,8 @@ class _BillPaymentPageState extends State<BillPaymentPage> {
         child: Row(
           children: [
             item(Icons.home_rounded, 'Home', true, () => Navigator.pop(context)),
-            item(Icons.receipt_long, 'My Bills', false, () => _msg('My Bills coming soon...')),
-            item(Icons.history, 'History', false, () => _msg('History coming soon...')),
+            item(Icons.receipt_long, 'My Bills', false, () => _goTo(const BillHistoryPage())),
+            item(Icons.history, 'History', false, () => _goTo(const BillHistoryPage())),
             item(Icons.person_outline, 'Profile', false, () => _goTo(const ProfilePage())),
           ],
         ),
