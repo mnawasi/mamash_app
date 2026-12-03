@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'batch_c_pages.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 class SecurityPage extends StatelessWidget {
@@ -54,11 +55,11 @@ class SecurityPage extends StatelessWidget {
                   _row(Icons.password, const [Color(0xFFFFA23E), Color(0xFFC2570C)], 'Change password',
                       'Update your login password', () => _changePassword(context)),
                   _row(Icons.pin, const [Color(0xFF3B82F6), Color(0xFF1D4ED8)], 'Transaction PIN',
-                      'Approve payments with a PIN', () => _msg(context, 'Transaction PIN coming soon...')),
+                      'Approve payments with a PIN', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TransactionPinPage()))),
                   _row(Icons.fingerprint, const [Color(0xFF22C55E), Color(0xFF15803D)], 'Biometric login',
                       'Fingerprint or face unlock', () => _msg(context, 'Biometric settings coming soon...')),
                   _row(Icons.devices, const [Color(0xFF8B5CF6), Color(0xFF5B21B6)], 'Device management',
-                      'See where you\'re logged in', () => _msg(context, 'Device management coming soon...'),
+                      'See where you\'re logged in', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DeviceManagementPage())),
                       last: true),
                 ],
               ),

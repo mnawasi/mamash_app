@@ -1,5 +1,7 @@
 import 'package:mamash_app/withdraw_page.dart';
 import 'package:flutter/material.dart';
+import 'search_page.dart';
+import 'batch_c_pages.dart';
 import 'add_money_page.dart';
 import 'send_money_page.dart';
 import 'transaction_history_page.dart';
@@ -164,7 +166,7 @@ class _WalletPageState extends State<WalletPage> {
         ),
         const SizedBox(width: 10),
         GestureDetector(
-          onTap: () => _msg('Region options coming soon...'),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CurrenciesPage())),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             decoration: BoxDecoration(
@@ -464,7 +466,7 @@ class _WalletPageState extends State<WalletPage> {
                     style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
               ),
               GestureDetector(
-                onTap: () => _msg('Manage currencies coming soon...'),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CurrenciesPage())),
                 child: const Row(
                   children: [
                     Text('Manage Currencies', style: TextStyle(color: _green, fontSize: 12, fontWeight: FontWeight.w600)),
@@ -495,7 +497,7 @@ class _WalletPageState extends State<WalletPage> {
 
   Widget _currencyRow(String flag, String label, String amount, Color border, List<Color> colors) {
     return GestureDetector(
-      onTap: () => _msg('$label wallet coming soon...'),
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CurrenciesPage())),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         decoration: BoxDecoration(
@@ -647,7 +649,7 @@ class _WalletPageState extends State<WalletPage> {
                     style: TextStyle(color: Color(0xFFC6DAD6), fontSize: 11.5, height: 1.3)),
                 const SizedBox(height: 12),
                 GestureDetector(
-                  onTap: () => _msg('Features coming soon...'),
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage())),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                     decoration: BoxDecoration(
