@@ -573,30 +573,16 @@ class _ProfilePageState extends State<ProfilePage> {
       );
     }
 
-    return Column(
+    return Row(
       children: [
-        Row(
-          children: [
-        tile(Icons.shield, const [Color(0xFF2BD98A), Color(0xFF0E7A4A)], 'Upgrade Tier', 'Increase limits',
-            () => _goTo(const TransactionLimitsPage())),
         tile(Icons.workspace_premium, const [Color(0xFF8B5CF6), Color(0xFF5B21B6)], 'VIP Tier', 'Tier $_tier',
             () => _goTo(const TransactionLimitsPage())),
         tile(Icons.credit_card, const [Color(0xFF3B82F6), Color(0xFF1D4ED8)], 'Virtual Card', 'Manage cards',
             () => _goTo(const CardsPage())),
         tile(Icons.card_giftcard, const [Color(0xFFFFB23E), Color(0xFFB8740A)], 'Rewards', 'Get more',
             () => ShellNav.index.value = 1),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
             tile(Icons.redeem, const [Color(0xFFF472B6), Color(0xFFBE185D)], 'Gift Cards', 'Send love',
                 () => _goTo(const GiftCardsPage())),
-            const Expanded(child: SizedBox()),
-            const Expanded(child: SizedBox()),
-            const Expanded(child: SizedBox()),
-          ],
-        ),
       ],
     );
   }
