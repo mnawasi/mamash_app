@@ -1,5 +1,16 @@
+import 'dart:math';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'bill_requests_page.dart';
 import 'country_config.dart';
+
+const _bg = Color(0xFF050A0D);
+const _panel = Color(0xFF0A1A1F);
+const _green = Color(0xFF16C784);
+const _amber = Color(0xFFFFB23E);
+const _muted = Color(0xFF8FA3C8);
+const _line = Color(0xFF1B2A44);
 
 class ElectricityPage extends StatefulWidget {
   const ElectricityPage({super.key});
@@ -9,332 +20,238 @@ class ElectricityPage extends StatefulWidget {
 }
 
 class _ElectricityPageState extends State<ElectricityPage> {
-  String _selectedDisco = 'IKEDC';
-  String _meterType = 'Prepaid';
-  final TextEditingController _meterController =
-      TextEditingController(text: '04123456789');
-  final TextEditingController _amountController = TextEditingController();
+  final _meter = TextEditingController();
+  final _amount = TextEditingController();
+  String? _provider;
+  bool _prepaid = true;
+  bool _busy = false;
 
-  static const Color _bgDark = Color(0xFF121212);
-  static const Color _cardDark = Color(0xFF1E1E1E);
-  static const Color _accentGreen = Color(0xFF1DBF8A);
-
-  final List<Map<String, String>> _discos = [
-    {'name': 'IKEDC', 'icon': 'I', 'color': '0xFF1976D2'},
-    {'name': 'EKEDC', 'icon': 'E', 'color': '0xFFD32F2F'},
-    {'name': 'AEDC', 'icon': 'A', 'color': '0xFF388E3C'},
-  ];
-
-  final List<int> _quickAmounts = [1000, 2000, 5000, 10000, 20000, 50000];
+  List<String> get _providers {
+    final n = CountryConfig.current.name.toLowerCase();
+    if (n.contains('nigeria')) {
+      return [
+        'Ikeja Electric',
+        'Eko Electric',
+        'Abuja Electricity (AEDC)',
+        'Kano Electricity (KEDCO)',
+        'Kaduna Electric',
+        'Ibadan Electricity (IBEDC)',
+        'Enugu Electricity (EEDC)',
+        'Port Harcourt Electric (PHED)',
+        'Jos Electricity (JED)',
+        'Benin Electricity (BEDC)',
+        'Yola Electricity (YEDC)',
+        'Other',
+      ];
+    }
+    if (n.contains('ghana')) return ['ECG', 'NEDCo', 'Other'];
+    return ['Local electricity provider', 'Other'];
+  }
 
   @override
   void dispose() {
-    _meterController.dispose();
-    _amountController.dispose();
+    _meter.dispose();
+    _amount.dispose();
     super.dispose();
   }
 
+  void _msg(String t) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
+
+  Future<void> _submit() async {
+    final u = FirebaseAuth.instance.currentUser;
+    if (u == null) return _msg('Please log in again');
+    if (_provider == null) return _msg('Select your electricity provider');
+    final meter = _meter.text.trim();
+    if (meter.length < 6) return _msg('Enter a valid meter number');
+    final amt = double.tryParse(_amount.text.replaceAll(',', '').trim());
+    if (amt == null || amt <= 0) return _msg('Enter a valid amount');
+
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    final r = Random.secure();
+    final ref = 'EL-${List.generate(6, (_) => chars[r.nextInt(chars.length)]).join()}';
+
+    setState(() => _busy = true);
+    try {
+      await FirebaseFirestore.instance.collection('users').doc(u.uid).collection('billRequests').doc(ref).set({
+        'reference': ref,
+        'category': 'Electricity',
+        'provider': _provider,
+        'customerNumber': meter,
+        'amount': amt,
+        'note': _prepaid ? 'Prepaid' : 'Postpaid',
+        'meterType': _prepaid ? 'prepaid' : 'postpaid',
+        'status': 'pending',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      if (!mounted) return;
+      await showDialog(
+        context: context,
+        builder: (_) => AlertDialog(
+          backgroundColor: _panel,
+          title: const Text('Request received', style: TextStyle(color: Colors.white)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Your reference', style: TextStyle(color: _muted)),
+              const SizedBox(height: 6),
+              SelectableText(ref, style: const TextStyle(color: _green, fontSize: 26, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 12),
+              const Text('We will process this payment and update the status under Bill history.',
+                  style: TextStyle(color: Colors.white70, height: 1.4)),
+            ],
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK'))],
+        ),
+      );
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) _msg('Could not send your request: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  InputDecoration _dec(String label, {String? prefix}) => InputDecoration(
+        labelText: label,
+        prefixText: prefix,
+        prefixStyle: const TextStyle(color: Colors.white70),
+        labelStyle: const TextStyle(color: _muted),
+        filled: true,
+        fillColor: _panel,
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _line)),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _green)),
+      );
+
+  Widget _toggle(String label, bool on) => Expanded(
+        child: GestureDetector(
+          onTap: () => setState(() => _prepaid = on),
+          child: Container(
+            height: 46,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: _prepaid == on ? _green : Colors.transparent,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(label,
+                style: TextStyle(color: _prepaid == on ? Colors.black : Colors.white70, fontWeight: FontWeight.w800)),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
+    final sym = CountryConfig.current.symbol;
     return Scaffold(
-      backgroundColor: _bgDark,
-      body: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(),
-            Expanded(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildPromoBanner(),
-                    const SizedBox(height: 16),
-                    _buildDiscoCard(),
-                    const SizedBox(height: 16),
-                    _buildVoucherRow(),
-                    const SizedBox(height: 24),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeader() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: [
-              IconButton(
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.arrow_back, color: Colors.white),
-              ),
-              const Text(
-                'Electricity',
-                style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w600),
-              ),
-            ],
-          ),
-          TextButton(
-            onPressed: () {},
-            child: const Text('History', style: TextStyle(color: _accentGreen)),
+      backgroundColor: _bg,
+      appBar: AppBar(
+        backgroundColor: _bg,
+        elevation: 0,
+        iconTheme: const IconThemeData(color: Colors.white),
+        title: const Text('Electricity', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+        actions: [
+          IconButton(
+            tooltip: 'Bill history',
+            icon: const Icon(Icons.history),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BillHistoryPage())),
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildPromoBanner() {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFFE8F5E9),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: const [
-          Text(
-            'Never Run Out of Light Again',
-            style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold, fontSize: 14),
-          ),
-          SizedBox(height: 4),
-          Text(
-            'Pay your electricity bill in seconds',
-            style: TextStyle(color: Colors.black54, fontSize: 12),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDiscoCard() {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: _cardDark,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
         children: [
-          Row(
-            children: [
-              ..._discos.map((d) => _discoTile(d)),
-              _moreDiscosTile(),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Expanded(child: _meterTypeToggle('Prepaid')),
-              const SizedBox(width: 10),
-              Expanded(child: _meterTypeToggle('Postpaid')),
-            ],
-          ),
-          const SizedBox(height: 18),
-          const Text('Meter Number', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: const Color(0xFF262626),
-              borderRadius: BorderRadius.circular(10),
+              gradient: const LinearGradient(colors: [Color(0xFF3A2A08), Color(0xFF0A1A1F)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: _amber.withValues(alpha: 0.5)),
             ),
-            child: TextField(
-              controller: _meterController,
-              keyboardType: TextInputType.number,
-              style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600),
-              decoration: const InputDecoration(border: InputBorder.none, isDense: true),
-            ),
+            child: Row(children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xFFFFB23E), Color(0xFFE8590C)]),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: const Icon(Icons.lightbulb, color: Colors.white, size: 28),
+              ),
+              const SizedBox(width: 14),
+              const Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Pay your light bill', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+                  SizedBox(height: 4),
+                  Text('Prepaid tokens and postpaid bills', style: TextStyle(color: _muted)),
+                ]),
+              ),
+            ]),
           ),
           const SizedBox(height: 18),
-          const Text('Select Amount', style: TextStyle(color: Colors.white70, fontSize: 13, fontStyle: FontStyle.italic)),
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: _line)),
+            child: Row(children: [_toggle('Prepaid', true), _toggle('Postpaid', false)]),
+          ),
+          const SizedBox(height: 14),
+          DropdownButtonFormField<String>(
+            initialValue: _provider,
+            isExpanded: true,
+            dropdownColor: _panel,
+            style: const TextStyle(color: Colors.white),
+            decoration: _dec('Electricity provider'),
+            items: [for (final p in _providers) DropdownMenuItem(value: p, child: Text(p))],
+            onChanged: (v) => setState(() => _provider = v),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _meter,
+            keyboardType: TextInputType.number,
+            style: const TextStyle(color: Colors.white),
+            decoration: _dec('Meter number'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _amount,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            style: const TextStyle(color: Colors.white),
+            decoration: _dec('Amount', prefix: '$sym '),
+          ),
           const SizedBox(height: 10),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: _quickAmounts.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              childAspectRatio: 1.6,
-            ),
-            itemBuilder: (context, index) {
-              final amount = _quickAmounts[index];
-              return InkWell(
-                onTap: () => _amountController.text = amount.toString(),
-                borderRadius: BorderRadius.circular(10),
-                child: Container(
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF262626),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text('${CountryConfig.current.symbol}$amount', style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 16),
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                  decoration: const BoxDecoration(
-                    border: Border(bottom: BorderSide(color: Colors.white24)),
-                  ),
-                  child: Row(
-                    children: [
-                      Text(CountryConfig.current.symbol, style: TextStyle(color: Colors.white54, fontSize: 15)),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: TextField(
-                          controller: _amountController,
-                          keyboardType: TextInputType.number,
-                          style: const TextStyle(color: Colors.white, fontSize: 15),
-                          decoration: const InputDecoration(
-                            hintText: '1,000-100,000',
-                            hintStyle: TextStyle(color: Colors.white38),
-                            border: InputBorder.none,
-                            isDense: true,
-                          ),
-                        ),
-                      ),
-                    ],
+              for (final a in const [1000, 2000, 5000, 10000])
+                GestureDetector(
+                  onTap: () => setState(() => _amount.text = a.toString()),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: _panel,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: _line),
+                    ),
+                    child: Text('$sym$a', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              ElevatedButton(
-                onPressed: () {},
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _accentGreen,
-                  foregroundColor: Colors.black,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-                  elevation: 0,
-                ),
-                child: const Text('Pay', style: TextStyle(fontWeight: FontWeight.w600)),
-              ),
             ],
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _discoTile(Map<String, String> disco) {
-    final bool selected = disco['name'] == _selectedDisco;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() => _selectedDisco = disco['name']!),
-        child: Column(
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: Color(int.parse(disco['color']!)),
-                borderRadius: BorderRadius.circular(12),
-                border: selected ? Border.all(color: _accentGreen, width: 2) : null,
-              ),
-              child: Center(
-                child: Text(
-                  disco['icon']!,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
-                ),
-              ),
+          const SizedBox(height: 22),
+          SizedBox(
+            height: 54,
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: _green, foregroundColor: Colors.black, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+              onPressed: _busy ? null : _submit,
+              child: _busy
+                  ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.black))
+                  : const Text('Pay electricity', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
             ),
-            const SizedBox(height: 6),
-            Text(
-              disco['name']!,
-              style: TextStyle(
-                color: selected ? _accentGreen : Colors.white70,
-                fontSize: 11,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _moreDiscosTile() {
-    return Expanded(
-      child: Column(
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white38),
-            ),
-            child: const Icon(Icons.more_horiz, color: Colors.white70),
           ),
-          const SizedBox(height: 6),
-          const Text('More', style: TextStyle(color: Colors.white54, fontSize: 11)),
-        ],
-      ),
-    );
-  }
-
-  Widget _meterTypeToggle(String type) {
-    final bool selected = _meterType == type;
-    return GestureDetector(
-      onTap: () => setState(() => _meterType = type),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: selected ? _accentGreen.withValues(alpha: 0.15) : const Color(0xFF262626),
-          borderRadius: BorderRadius.circular(10),
-          border: selected ? Border.all(color: _accentGreen) : null,
-        ),
-        child: Text(
-          type,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: selected ? _accentGreen : Colors.white70,
-            fontSize: 13,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildVoucherRow() {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: _cardDark,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.local_activity_outlined, color: Colors.purpleAccent),
-          const SizedBox(width: 10),
-          const Text('Voucher', style: TextStyle(color: Colors.white, fontSize: 14)),
-          const Spacer(),
-          Row(
-            children: const [
-              Text('More', style: TextStyle(color: Colors.white54, fontSize: 13)),
-              Icon(Icons.chevron_right, color: Colors.white54, size: 18),
-            ],
-          ),
+          const SizedBox(height: 10),
+          const Text('Double-check your meter number. Payments to a wrong meter cannot be reversed.',
+              textAlign: TextAlign.center, style: TextStyle(color: _muted, fontSize: 12.5)),
         ],
       ),
     );
