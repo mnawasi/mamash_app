@@ -2,11 +2,13 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'country_config.dart';
 
 const _bg = Color(0xFF050A0D);
 const _panel = Color(0xFF0A1A1F);
 const _green = Color(0xFF16C784);
 const _muted = Color(0xFF8FA3C8);
+const _line = Color(0xFF1B2A44);
 
 const Map<String, List<String>> _providers = {
   'Internet': ['Spectranet', 'Smile', 'FibreOne', 'Tizeti', 'ipNX', 'Other'],
@@ -21,6 +23,60 @@ const Map<String, String> _numberLabel = {
   'Education': 'Student / Candidate / Reference number',
   'Insurance': 'Policy / Customer number',
 };
+
+const Map<String, String> _tagline = {
+  'Internet': 'Renew your home or office internet',
+  'Water': 'Pay your water bills anytime',
+  'Education': 'School fees, exams and other payments',
+  'Insurance': 'Health, life and other policies',
+};
+
+const Map<String, IconData> _icons = {
+  'Internet': Icons.router,
+  'Water': Icons.water_drop,
+  'Education': Icons.school,
+  'Insurance': Icons.shield,
+};
+
+const Map<String, List<Color>> _colors = {
+  'Internet': [Color(0xFF3FC8FF), Color(0xFF0E8FE0)],
+  'Water': [Color(0xFF4A9BFF), Color(0xFF1D4ED8)],
+  'Education': [Color(0xFFFF6B6B), Color(0xFFD62828)],
+  'Insurance': [Color(0xFF3DDC84), Color(0xFF16A34A)],
+};
+
+String _two(int n) => n.toString().padLeft(2, '0');
+
+String _when(dynamic ts) {
+  if (ts is! Timestamp) return 'Just now';
+  final d = ts.toDate().toLocal();
+  const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return '${d.day} ${m[d.month - 1]} ${d.year}, ${_two(d.hour)}:${_two(d.minute)}';
+}
+
+Color _statusColor(String s) {
+  switch (s) {
+    case 'completed':
+    case 'paid':
+      return _green;
+    case 'rejected':
+    case 'failed':
+      return const Color(0xFFFF5A67);
+    default:
+      return const Color(0xFFFFB23E);
+  }
+}
+
+InputDecoration _dec(String label, {String? prefix}) => InputDecoration(
+      labelText: label,
+      prefixText: prefix,
+      prefixStyle: const TextStyle(color: Colors.white70),
+      labelStyle: const TextStyle(color: _muted),
+      filled: true,
+      fillColor: _panel,
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _line)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _green)),
+    );
 
 class BillRequestPage extends StatefulWidget {
   final String category;
@@ -45,8 +101,7 @@ class _BillRequestPageState extends State<BillRequestPage> {
     super.dispose();
   }
 
-  void _msg(String t) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
+  void _msg(String t) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
 
   Future<void> _submit() async {
     final u = FirebaseAuth.instance.currentUser;
@@ -63,12 +118,7 @@ class _BillRequestPageState extends State<BillRequestPage> {
 
     setState(() => _busy = true);
     try {
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(u.uid)
-          .collection('billRequests')
-          .doc(ref)
-          .set({
+      await FirebaseFirestore.instance.collection('users').doc(u.uid).collection('billRequests').doc(ref).set({
         'reference': ref,
         'category': widget.category,
         'provider': _provider,
@@ -90,10 +140,9 @@ class _BillRequestPageState extends State<BillRequestPage> {
             children: [
               const Text('Your reference', style: TextStyle(color: _muted)),
               const SizedBox(height: 6),
-              SelectableText(ref,
-                  style: const TextStyle(color: _green, fontSize: 26, fontWeight: FontWeight.w800)),
+              SelectableText(ref, style: const TextStyle(color: _green, fontSize: 26, fontWeight: FontWeight.w800)),
               const SizedBox(height: 12),
-              const Text('We will process this payment and update the status under History.',
+              const Text('Open Bill history to see your receipt and follow the status.',
                   style: TextStyle(color: Colors.white70, height: 1.4)),
             ],
           ),
@@ -108,41 +157,59 @@ class _BillRequestPageState extends State<BillRequestPage> {
     }
   }
 
-  InputDecoration _dec(String label) => InputDecoration(
-        labelText: label,
-        labelStyle: const TextStyle(color: _muted),
-        filled: true,
-        fillColor: _panel,
-        enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFF1B2A44))),
-        focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _green)),
-      );
-
   @override
   Widget build(BuildContext context) {
-    final list = _providers[widget.category] ?? const ['Other'];
+    final cat = widget.category;
+    final list = _providers[cat] ?? const ['Other'];
+    final cols = _colors[cat] ?? const [_green, _green];
+    final sym = CountryConfig.current.symbol;
     return Scaffold(
       backgroundColor: _bg,
       appBar: AppBar(
         backgroundColor: _bg,
         elevation: 0,
         iconTheme: const IconThemeData(color: Colors.white),
-        title: Text('${widget.category} payment',
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+        title: Text(cat, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
         actions: [
           IconButton(
+            tooltip: 'Bill history',
             icon: const Icon(Icons.history),
-            onPressed: () => Navigator.push(
-                context, MaterialPageRoute(builder: (_) => const BillHistoryPage())),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BillHistoryPage())),
           ),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
         children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                  colors: [cols[1].withValues(alpha: 0.45), _panel], begin: Alignment.topLeft, end: Alignment.bottomRight),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: cols[0].withValues(alpha: 0.5)),
+            ),
+            child: Row(children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(gradient: LinearGradient(colors: cols), borderRadius: BorderRadius.circular(16)),
+                child: Icon(_icons[cat] ?? Icons.receipt_long, color: Colors.white, size: 28),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Pay $cat', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 4),
+                  Text(_tagline[cat] ?? '', style: const TextStyle(color: _muted)),
+                ]),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 18),
           DropdownButtonFormField<String>(
             initialValue: _provider,
+            isExpanded: true,
             dropdownColor: _panel,
             style: const TextStyle(color: Colors.white),
             decoration: _dec('Provider'),
@@ -150,40 +217,38 @@ class _BillRequestPageState extends State<BillRequestPage> {
             onChanged: (v) => setState(() => _provider = v),
           ),
           const SizedBox(height: 12),
-          TextField(
-            controller: _number,
-            style: const TextStyle(color: Colors.white),
-            decoration: _dec(_numberLabel[widget.category] ?? 'Customer number'),
-          ),
+          TextField(controller: _number, style: const TextStyle(color: Colors.white), decoration: _dec(_numberLabel[cat] ?? 'Customer number')),
           const SizedBox(height: 12),
           TextField(
             controller: _amount,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             style: const TextStyle(color: Colors.white),
-            decoration: _dec('Amount'),
+            decoration: _dec('Amount', prefix: '$sym '),
           ),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final a in const [1000, 2000, 5000, 10000])
+              GestureDetector(
+                onTap: () => setState(() => _amount.text = a.toString()),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                  decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: _line)),
+                  child: Text('$sym$a', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                ),
+              ),
+          ]),
           const SizedBox(height: 12),
-          TextField(
-            controller: _note,
-            maxLines: 2,
-            style: const TextStyle(color: Colors.white),
-            decoration: _dec('Note (optional)'),
-          ),
-          const SizedBox(height: 20),
+          TextField(controller: _note, maxLines: 2, style: const TextStyle(color: Colors.white), decoration: _dec('Note (optional)')),
+          const SizedBox(height: 22),
           SizedBox(
             height: 54,
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: _green,
-                foregroundColor: Colors.black,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              ),
+                  backgroundColor: _green, foregroundColor: Colors.black, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
               onPressed: _busy ? null : _submit,
               child: _busy
-                  ? const SizedBox(
-                      width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.black))
-                  : const Text('Submit payment request',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.black))
+                  : Text('Pay $cat', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
             ),
           ),
         ],
@@ -195,19 +260,6 @@ class _BillRequestPageState extends State<BillRequestPage> {
 class BillHistoryPage extends StatelessWidget {
   const BillHistoryPage({super.key});
 
-  Color _color(String s) {
-    switch (s) {
-      case 'completed':
-      case 'paid':
-        return _green;
-      case 'rejected':
-      case 'failed':
-        return const Color(0xFFFF5A67);
-      default:
-        return const Color(0xFFFFB23E);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final u = FirebaseAuth.instance.currentUser;
@@ -217,8 +269,7 @@ class BillHistoryPage extends StatelessWidget {
         backgroundColor: _bg,
         elevation: 0,
         iconTheme: const IconThemeData(color: Colors.white),
-        title: const Text('Bill history',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+        title: const Text('Bill history', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
       ),
       body: u == null
           ? const Center(child: Text('Please log in', style: TextStyle(color: Colors.white70)))
@@ -231,17 +282,11 @@ class BillHistoryPage extends StatelessWidget {
                   .snapshots(),
               builder: (context, snap) {
                 if (snap.hasError) {
-                  return Center(
-                      child: Text('Could not load: ${snap.error}',
-                          style: const TextStyle(color: Colors.white70)));
+                  return Center(child: Text('Could not load: ${snap.error}', style: const TextStyle(color: Colors.white70)));
                 }
-                if (!snap.hasData) {
-                  return const Center(child: CircularProgressIndicator(color: _green));
-                }
+                if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: _green));
                 final docs = snap.data!.docs;
-                if (docs.isEmpty) {
-                  return const Center(child: Text('No bill payments yet', style: TextStyle(color: _muted)));
-                }
+                if (docs.isEmpty) return const Center(child: Text('No bill payments yet', style: TextStyle(color: _muted)));
                 return ListView.separated(
                   padding: const EdgeInsets.all(16),
                   itemCount: docs.length,
@@ -249,44 +294,103 @@ class BillHistoryPage extends StatelessWidget {
                   itemBuilder: (_, i) {
                     final d = docs[i].data();
                     final status = (d['status'] ?? 'pending').toString();
-                    final c = _color(status);
-                    return Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: _panel,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFF1B2A44)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
+                    final c = _statusColor(status);
+                    return GestureDetector(
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => BillReceiptPage(data: d))),
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: _line)),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Row(children: [
                             Expanded(
                               child: Text('${d['category']} • ${d['provider']}',
-                                  style: const TextStyle(
-                                      color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
                             ),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                  color: c.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(20)),
-                              child: Text(status.toUpperCase(),
-                                  style: TextStyle(color: c, fontSize: 11.5, fontWeight: FontWeight.w800)),
+                              decoration: BoxDecoration(color: c.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(20)),
+                              child: Text(status.toUpperCase(), style: TextStyle(color: c, fontSize: 11.5, fontWeight: FontWeight.w800)),
                             ),
                           ]),
                           const SizedBox(height: 8),
-                          Text('${d['customerNumber']}  •  ${d['amount']}',
+                          Text('${CountryConfig.current.symbol}${d['amount']}  •  ${d['customerNumber']}',
                               style: const TextStyle(color: Colors.white, fontSize: 14)),
                           const SizedBox(height: 4),
-                          Text((d['reference'] ?? '').toString(),
-                              style: const TextStyle(color: _muted, fontSize: 12.5)),
-                        ],
+                          Row(children: [
+                            Expanded(child: Text((d['reference'] ?? '').toString(), style: const TextStyle(color: _muted, fontSize: 12.5))),
+                            const Text('View receipt', style: TextStyle(color: _green, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                          ]),
+                        ]),
                       ),
                     );
                   },
                 );
               },
             ),
+    );
+  }
+}
+
+class BillReceiptPage extends StatelessWidget {
+  final Map<String, dynamic> data;
+  const BillReceiptPage({super.key, required this.data});
+
+  Widget _row(String a, String b) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(width: 120, child: Text(a, style: const TextStyle(color: _muted))),
+          Expanded(child: Text(b, textAlign: TextAlign.right, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final status = (data['status'] ?? 'pending').toString();
+    final c = _statusColor(status);
+    final done = status == 'completed' || status == 'paid';
+    return Scaffold(
+      backgroundColor: _bg,
+      appBar: AppBar(
+        backgroundColor: _bg,
+        elevation: 0,
+        iconTheme: const IconThemeData(color: Colors.white),
+        title: const Text('Receipt', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(22), border: Border.all(color: _line)),
+            child: Column(children: [
+              Container(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(color: c.withValues(alpha: 0.15), shape: BoxShape.circle),
+                child: Icon(done ? Icons.check : Icons.schedule, color: c, size: 32),
+              ),
+              const SizedBox(height: 12),
+              Text(done ? 'Payment successful' : (status == 'pending' ? 'Payment pending' : 'Payment ${status}'),
+                  style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              Text('${CountryConfig.current.symbol}${data['amount']}',
+                  style: TextStyle(color: c, fontSize: 30, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 14),
+              const Divider(color: _line),
+              _row('Reference', (data['reference'] ?? '').toString()),
+              _row('Service', (data['category'] ?? '').toString()),
+              _row('Provider', (data['provider'] ?? '').toString()),
+              _row('Customer no.', (data['customerNumber'] ?? '').toString()),
+              if ((data['note'] ?? '').toString().isNotEmpty) _row('Note', data['note'].toString()),
+              _row('Date', _when(data['createdAt'])),
+              _row('Status', status.toUpperCase()),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          const Text('A pending receipt turns to SUCCESSFUL once the payment is completed.',
+              textAlign: TextAlign.center, style: TextStyle(color: _muted, fontSize: 12.5)),
+        ],
+      ),
     );
   }
 }
