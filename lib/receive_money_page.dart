@@ -21,6 +21,7 @@ class _ReceiveMoneyPageState extends State<ReceiveMoneyPage> {
   bool _loading = true;
   String _name = '';
   String _account = '';
+  String _dollarAccount = '';
   String _phone = '';
   CountryConfig _country = CountryConfig.current;
 
@@ -34,6 +35,7 @@ class _ReceiveMoneyPageState extends State<ReceiveMoneyPage> {
     final user = FirebaseAuth.instance.currentUser;
     var name = user?.displayName ?? '';
     var account = '';
+    var dollar = '';
     var phone = '';
     var country = CountryConfig.current;
     if (user != null) {
@@ -53,6 +55,7 @@ class _ReceiveMoneyPageState extends State<ReceiveMoneyPage> {
           }
           phone = ((d['phoneNumber'] ?? d['phone']) as String?)?.trim() ?? '';
           account = (d['accountNumber'] as String?)?.trim() ?? '';
+          dollar = (d['dollarAccountNumber'] as String?)?.trim() ?? '';
           country = CountryConfig.fromName(d['country'] as String?);
         }
       } catch (_) {}
@@ -62,10 +65,17 @@ class _ReceiveMoneyPageState extends State<ReceiveMoneyPage> {
       account =
           digits.length > 10 ? digits.substring(digits.length - 10) : digits;
     }
+    if (dollar.isEmpty && account.length == 10) {
+      dollar = account
+          .split('')
+          .map((ch) => (((int.tryParse(ch) ?? 0) + 3) % 10).toString())
+          .join();
+    }
     if (!mounted) return;
     setState(() {
       _name = name;
       _account = account;
+      _dollarAccount = dollar;
       _phone = phone;
       _country = country;
       _loading = false;
@@ -190,6 +200,7 @@ class _ReceiveMoneyPageState extends State<ReceiveMoneyPage> {
           _row('Account name', _name.isEmpty ? '-' : _name),
           const Divider(color: _line, height: 1),
           _row('Account number', _account, copyLabel: 'Account number'),
+          _row('Dollar account number', _dollarAccount, copyLabel: 'Dollar account number'),
           const Divider(color: _line, height: 1),
           _row('Wallet',
               '${_country.currencyName} (${_country.currencyCode})'),

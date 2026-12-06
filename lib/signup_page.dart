@@ -94,6 +94,10 @@ class _SignupState extends State<SignupPage> {
       // Account number = last 10 digits of the full phone number (unique per phone number).
       final all = '${c.dial.replaceAll('+', '')}$digits';
       final account = all.substring(all.length - 10);
+      final dollarAccount = account
+          .split('')
+          .map((ch) => (((int.tryParse(ch) ?? 0) + 3) % 10).toString())
+          .join();
 
       try {
         await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
@@ -107,6 +111,7 @@ class _SignupState extends State<SignupPage> {
           'gender': _gender,
           'dateOfBirth': _dobText(),
           'accountNumber': account,
+          'dollarAccountNumber': dollarAccount,
           'createdAt': FieldValue.serverTimestamp(),
         });
       } catch (e) {
