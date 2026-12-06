@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:mamash_app/main_shell.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'country_config.dart';
 import 'cards/cards_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -504,10 +505,10 @@ class _ProfilePageState extends State<ProfilePage> {
             const SizedBox(height: 8),
             Row(
               children: [
-                Expanded(child: _balItem('\u20a6', const Color(0xFF0E6B52), naira, 'Naira Balance')),
+                Expanded(child: _balItem(CountryConfig.current.symbol, const Color(0xFF0E6B52), naira, '${CountryConfig.current.currencyName} Balance')),
                 Container(width: 1, height: 48, color: Colors.white12),
                 const SizedBox(width: 12),
-                Expanded(child: _balItem('\$', const Color(0xFF1D4ED8), dollar, 'Dollar Balance')),
+                Expanded(child: _balItem(CountryConfig.secondaryFor(CountryConfig.current).symbol, const Color(0xFF1D4ED8), dollar, '${CountryConfig.secondaryFor(CountryConfig.current).currencyName} Balance')),
                 const Icon(Icons.chevron_right, color: Colors.white70, size: 24),
               ],
             ),
