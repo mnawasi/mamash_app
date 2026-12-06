@@ -3,6 +3,7 @@ import 'giftcards/gift_cards_page.dart';
 import 'dart:convert';
 import 'package:image_picker/image_picker.dart';
 import 'package:mamash_app/main_shell.dart';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'cards/cards_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -24,9 +25,37 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
+  @override
+  void dispose() {
+    _walletSub?.cancel();
+    super.dispose();
+  }
+
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _walletSub;
+
+  void _listenWallet() {
+    final u = FirebaseAuth.instance.currentUser;
+    if (u == null) return;
+    _walletSub = FirebaseFirestore.instance
+        .collection('users')
+        .doc(u.uid)
+        .collection('finance')
+        .doc('wallet')
+        .snapshots()
+        .listen((d) {
+      final m = d.data();
+      if (m == null || !mounted) return;
+      double n(dynamic v) => v is num ? v.toDouble() : 0.0;
+      setState(() {
+        _naira = n(m['ngn']);
+        _dollar = n(m['usd']);
+      });
+    }, onError: (_) {});
+  }
+
   // Placeholder balances. Connect these to your real wallet data.
-  static const double _naira = 0.00;
-  static const double _dollar = 0.00;
+  double _naira = 0.00;
+  double _dollar = 0.00;
 
   static const Color _bg = Color(0xFF050A12);
   static const Color _panel = Color(0xFF0A1220);
@@ -46,6 +75,7 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void initState() {
     super.initState();
+    _listenWallet();
     _loadUser();
   }
 

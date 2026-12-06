@@ -1,4 +1,7 @@
 import 'package:mamash_app/withdraw_page.dart';
+import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'search_page.dart';
 import 'batch_c_pages.dart';
@@ -17,11 +20,47 @@ class WalletPage extends StatefulWidget {
 }
 
 class _WalletPageState extends State<WalletPage> {
+  @override
+  void dispose() {
+    _walletSub?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _listenWallet();
+  }
+
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _walletSub;
+
+  void _listenWallet() {
+    final u = FirebaseAuth.instance.currentUser;
+    if (u == null) return;
+    _walletSub = FirebaseFirestore.instance
+        .collection('users')
+        .doc(u.uid)
+        .collection('finance')
+        .doc('wallet')
+        .snapshots()
+        .listen((d) {
+      final m = d.data();
+      if (m == null || !mounted) return;
+      double n(dynamic v) => v is num ? v.toDouble() : 0.0;
+      setState(() {
+        _ngn = n(m['ngn']);
+        _usd = n(m['usd']);
+        _locked = n(m['locked']);
+        _inTransit = n(m['inTransit']);
+      });
+    }, onError: (_) {});
+  }
+
   // Placeholder balances. Connect these to your real wallet data.
-  static const double _ngn = 0.00;
-  static const double _usd = 0.00;
-  static const double _locked = 0.00;
-  static const double _inTransit = 0.00;
+  double _ngn = 0.00;
+  double _usd = 0.00;
+  double _locked = 0.00;
+  double _inTransit = 0.00;
 
   // Sample rate for the "approximately" lines. Replace with a live rate.
   static const double _ngnPerUsd = 1450;
