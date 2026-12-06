@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'country_config.dart';
 import 'search_page.dart';
 import 'batch_c_pages.dart';
 import 'add_money_page.dart';
@@ -70,8 +71,8 @@ class _WalletPageState extends State<WalletPage> {
   static const Color _green = Color(0xFF1FE5A0);
   static const Color _line = Color(0xFF16424A);
 
-  static const _ngFlag = '\u{1F1F3}\u{1F1EC}';
-  static const _usFlag = '\u{1F1FA}\u{1F1F8}';
+  String get _ngFlag => CountryConfig.current.flag;
+  String get _usFlag => CountryConfig.secondaryFor(CountryConfig.current).flag;
 
   bool _hidden = false;
 
@@ -94,8 +95,14 @@ class _WalletPageState extends State<WalletPage> {
     return '$b.${parts[1]}';
   }
 
-  String _n(double v) => _hidden ? '\u20a6****' : '\u20a6${_money(v)}';
-  String _d(double v) => _hidden ? '\$****' : '\$${_money(v)}';
+  String _n(double v) {
+    final sy = CountryConfig.current.symbol;
+    return _hidden ? '$sy****' : '$sy${_money(v)}';
+  }
+  String _d(double v) {
+    final sy = CountryConfig.secondaryFor(CountryConfig.current).symbol;
+    return _hidden ? '$sy****' : '$sy${_money(v)}';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -283,9 +290,9 @@ class _WalletPageState extends State<WalletPage> {
                         Expanded(
                           child: _currencyBox(
                             flag: _ngFlag,
-                            code: 'NGN',
+                            code: CountryConfig.current.currencyCode,
                             amount: _n(_ngn),
-                            approx: '\u2248 ${_d(_ngn / _ngnPerUsd)}',
+                            approx: CountryConfig.current.name == 'Nigeria' ? '\u2248 ${_d(_ngn / _ngnPerUsd)}' : '',
                             colors: const [Color(0xFF0E4A3A), Color(0xFF0A2A2A)],
                             border: _green,
                           ),
@@ -294,9 +301,9 @@ class _WalletPageState extends State<WalletPage> {
                         Expanded(
                           child: _currencyBox(
                             flag: _usFlag,
-                            code: 'USD',
+                            code: CountryConfig.secondaryFor(CountryConfig.current).currencyCode,
                             amount: _d(_usd),
-                            approx: '\u2248 ${_n(_usd * _ngnPerUsd)}',
+                            approx: CountryConfig.current.name == 'Nigeria' ? '\u2248 ${_n(_usd * _ngnPerUsd)}' : '',
                             colors: const [Color(0xFF123A7A), Color(0xFF0A2250)],
                             border: const Color(0xFF3B82F6),
                           ),
@@ -519,12 +526,12 @@ class _WalletPageState extends State<WalletPage> {
           Row(
             children: [
               Expanded(
-                child: _currencyRow(_ngFlag, 'Nigerian Naira (NGN)', _n(_ngn), _green,
+                child: _currencyRow(_ngFlag, '${CountryConfig.current.currencyName} (${CountryConfig.current.currencyCode})', _n(_ngn), _green,
                     const [Color(0xFF0E4A3A), Color(0xFF0A2A2A)]),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: _currencyRow(_usFlag, 'US Dollar (USD)', _d(_usd), const Color(0xFF3B82F6),
+                child: _currencyRow(_usFlag, '${CountryConfig.secondaryFor(CountryConfig.current).currencyName} (${CountryConfig.secondaryFor(CountryConfig.current).currencyCode})', _d(_usd), const Color(0xFF3B82F6),
                     const [Color(0xFF123A7A), Color(0xFF0A2250)]),
               ),
             ],
@@ -729,8 +736,8 @@ class _WalletPageState extends State<WalletPage> {
                     child: Text('M', style: TextStyle(color: _green, fontSize: 32, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic)),
                   ),
                 ),
-                const Positioned(left: 0, top: 2, child: Text(_usFlag, style: TextStyle(fontSize: 22))),
-                const Positioned(right: 0, top: 0, child: Text(_ngFlag, style: TextStyle(fontSize: 22))),
+                Positioned(left: 0, top: 2, child: Text(_usFlag, style: TextStyle(fontSize: 22))),
+                Positioned(right: 0, top: 0, child: Text(_ngFlag, style: TextStyle(fontSize: 22))),
                 const Positioned(
                   left: 2,
                   bottom: 2,
