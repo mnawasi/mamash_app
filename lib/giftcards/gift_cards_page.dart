@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import '../models/mamash_giftcard.dart';
 import 'giftcard_service.dart';
 import '../country_config.dart';
+import 'brand_giftcards.dart';
 
 class GiftCardsPage extends StatefulWidget {
   const GiftCardsPage({super.key});
@@ -207,11 +208,46 @@ class _GiftCardsPageState extends State<GiftCardsPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            _brandBanner(),
+            const SizedBox(height: 14),
             _tabs(),
             const SizedBox(height: 18),
             if (_tab == 0) _send(),
             if (_tab == 1) _redeemTab(),
             if (_tab == 2) _myCards(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _brandBanner() {
+    return GestureDetector(
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BrandGiftCardsPage())),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          gradient: const LinearGradient(colors: [Color(0xFF0E6B4E), Color(0xFF0A4A3A)]),
+          border: Border.all(color: _green.withValues(alpha: 0.7)),
+        ),
+        child: const Row(
+          children: [
+            Icon(Icons.storefront, color: _green, size: 34),
+            SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Buy & sell gift cards',
+                      style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
+                  SizedBox(height: 2),
+                  Text('Amazon, Apple, Google Play, Steam and more',
+                      style: TextStyle(color: Color(0xFFB5D4D0), fontSize: 12.5)),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right, color: Colors.white),
           ],
         ),
       ),

@@ -133,6 +133,21 @@ service cloud.firestore {
       allow read, write: if isOwner(uid);
     }
 
+    // Brand gift card orders: owner creates a pending order and reads it. No edits.
+    match /users/{uid}/giftCardOrders/{oid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && request.resource.data.status == 'pending'
+        && request.resource.data.type in ['buy', 'sell']
+        && request.resource.data.amount is number && request.resource.data.amount > 0;
+      allow update, delete: if false;
+    }
+
+    // Gift card rates: any signed-in user reads. Only you edit them in the console.
+    match /giftcardRates/{bid} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
