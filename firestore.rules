@@ -10,7 +10,8 @@ service cloud.firestore {
         function createClean(d) {
           return !d.keys().hasAny([
               'verified', 'isVerified', 'kycVerified', 'kycStatus', 'tier3Status', 'wallets',
-              'role', 'isAdmin', 'tier', 'dailyLimit', 'monthlyLimit', 'singleLimit'
+              'role', 'isAdmin', 'tier', 'dailyLimit', 'monthlyLimit', 'singleLimit',
+          'referralCount', 'referralEarnings'
             ])
             && zeroOrAbsent(d, 'balance') && zeroOrAbsent(d, 'nairaBalance')
             && zeroOrAbsent(d, 'dollarBalance') && zeroOrAbsent(d, 'walletBalance')
@@ -24,7 +25,8 @@ service cloud.firestore {
               'lockedBalance', 'inTransit', 'cashback', 'vouchers',
               'verified', 'isVerified', 'kycVerified', 'tier', 'role', 'isAdmin',
               'dailySpent', 'monthlySpent', 'dailyLimit', 'monthlyLimit', 'singleLimit',
-              'accountNumber', 'dollarAccountNumber'
+              'accountNumber', 'dollarAccountNumber',
+          'referralCode', 'referralCount', 'referralEarnings', 'invitedBy', 'invitedByCode'
             ])
             && (!('kycStatus' in changed) || request.resource.data.kycStatus == 'pending')
             && (!('tier3Status' in changed) || request.resource.data.tier3Status == 'pending');
@@ -146,6 +148,14 @@ service cloud.firestore {
     match /giftcardRates/{bid} {
       allow read: if request.auth != null;
       allow write: if false;
+    }
+
+    // Invitation codes: any signed-in user can look one up. A user creates only their own.
+    match /referralCodes/{code} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'createdAt']);
+      allow update, delete: if false;
     }
 
     match /{document=**} {

@@ -26,6 +26,7 @@ class _SignupState extends State<SignupPage> {
   final _phone = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
+  final _invite = TextEditingController();
 
   CountryConfig? _country;
   DateTime? _dob;
@@ -42,6 +43,7 @@ class _SignupState extends State<SignupPage> {
     _phone.dispose();
     _password.dispose();
     _confirm.dispose();
+    _invite.dispose();
     super.dispose();
   }
 
@@ -82,6 +84,8 @@ class _SignupState extends State<SignupPage> {
     if (!RegExp(r'^\d{6}$').hasMatch(_password.text)) return _msg('PIN must be exactly 6 digits');
     if (_password.text != _confirm.text) return _msg('PINs do not match');
     if (!_agree) return _msg('Please agree to the Terms & Conditions');
+    final invite = _invite.text.trim().toUpperCase();
+    if (invite.isNotEmpty && !RegExp(r'^[A-Z0-9]{4,12}$').hasMatch(invite)) return _msg('That invitation code is not valid');
 
     final c = _country!;
     final fullPhone = '${c.dial}$digits';
@@ -90,6 +94,24 @@ class _SignupState extends State<SignupPage> {
       final cred = await FirebaseAuth.instance.createUserWithEmailAndPassword(email: email, password: _password.text);
       final user = cred.user!;
       await user.updateDisplayName(name);
+
+      // Every user gets an invitation code (first 6 characters of their id).
+      final myCode = (user.uid.length >= 6 ? user.uid.substring(0, 6) : user.uid).toUpperCase();
+      String? invitedBy;
+      if (invite.isNotEmpty) {
+        try {
+          final s = await FirebaseFirestore.instance.collection('referralCodes').doc(invite).get();
+          final owner = s.data()?['uid'];
+          if (owner is String && owner != user.uid) invitedBy = owner;
+        } catch (_) {}
+        if (invitedBy == null) _msg('Invitation code not found. Your account was created without it.');
+      }
+      try {
+        await FirebaseFirestore.instance
+            .collection('referralCodes')
+            .doc(myCode)
+            .set({'uid': user.uid, 'createdAt': FieldValue.serverTimestamp()});
+      } catch (_) {}
 
       // Account number = last 10 digits of the full phone number (unique per phone number).
       final all = '${c.dial.replaceAll('+', '')}$digits';
@@ -112,6 +134,8 @@ class _SignupState extends State<SignupPage> {
           'dateOfBirth': _dobText(),
           'accountNumber': account,
           'dollarAccountNumber': dollarAccount,
+          'referralCode': myCode,
+          if (invitedBy != null) ...{'invitedBy': invitedBy, 'invitedByCode': invite},
           'createdAt': FieldValue.serverTimestamp(),
         });
       } catch (e) {
@@ -355,6 +379,11 @@ class _SignupState extends State<SignupPage> {
             'Confirm PIN',
             _text(_confirm, 'Re-enter your PIN', obscure: !_showConfirm),
             trailing: _eye(_showConfirm, () => setState(() => _showConfirm = !_showConfirm)),
+          ),
+          _shell(
+            Icons.card_giftcard,
+            'Invitation Code (optional)',
+            _text(_invite, 'Enter a friend\'s code if you have one', caps: TextCapitalization.characters),
           ),
           const SizedBox(height: 2),
           _terms(),

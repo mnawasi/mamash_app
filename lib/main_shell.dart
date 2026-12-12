@@ -4,6 +4,11 @@ import 'rewards/rewards_page.dart';
 import 'finance/finance_page.dart';
 import 'cards/cards_page.dart';
 import 'profile_page.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'verify_contact_page.dart';
+
+/// TESTING SWITCH: false lets everyone in without verifying. Set to true before launch.
+const bool kRequireVerification = false;
 
 /// Lets any page switch tabs: ShellNav.index.value = 0 (Home), 1 Rewards, 2 Finance, 3 Cards, 4 Me.
 class ShellNav {
@@ -31,12 +36,29 @@ class _MainShellState extends State<MainShell> {
 
   final List<bool> _visited = [true, false, false, false, false];
   bool _rewardsSeen = false;
+  bool _verified = true;
 
   @override
   void initState() {
     super.initState();
     ShellNav.index.value = 0;
     ShellNav.index.addListener(_onChange);
+    _checkVerified();
+  }
+
+  // The account must be verified by email OR phone (one is enough).
+  Future<void> _checkVerified() async {
+    if (!kRequireVerification) return;
+    final u = FirebaseAuth.instance.currentUser;
+    if (u == null) return;
+    bool ok(User x) => x.emailVerified || x.phoneNumber != null;
+    if (ok(u)) return;
+    _verified = false;
+    try {
+      await u.reload();
+    } catch (_) {}
+    final n = FirebaseAuth.instance.currentUser;
+    if (mounted && n != null && ok(n)) setState(() => _verified = true);
   }
 
   @override
@@ -56,6 +78,9 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_verified) {
+      return VerifyContactPage(onVerified: () => setState(() => _verified = true));
+    }
     final index = ShellNav.index.value;
     return PopScope(
       canPop: index == 0,

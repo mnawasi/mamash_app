@@ -4,6 +4,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:share_plus/share_plus.dart';
 
+/// The link friends use to get the app. Put your real download link here.
+/// The invitation code is added to the end of it automatically.
+const String kAppLink = 'https://github.com/mnawasi/mamash_app';
+
 class ReferPage extends StatefulWidget {
   const ReferPage({super.key});
 
@@ -49,6 +53,14 @@ class _ReferPageState extends State<ReferPage> {
         }
       } catch (_) {}
     }
+    if (user != null && code.isNotEmpty) {
+      try {
+        final ref = FirebaseFirestore.instance.collection('referralCodes').doc(code);
+        if (!(await ref.get()).exists) {
+          await ref.set({'uid': user.uid, 'createdAt': FieldValue.serverTimestamp()});
+        }
+      } catch (_) {}
+    }
     if (!mounted) return;
     setState(() {
       _code = code;
@@ -63,8 +75,9 @@ class _ReferPageState extends State<ReferPage> {
   }
 
   String get _message =>
-      'Join me on Mamash Pay. Send money, buy airtime and data, and pay bills in one app. '
-      'Use my invite code $_code when you sign up.';
+      'Join me on Mamash Pay. Send money, buy airtime and data, and pay bills in one app.\n\n'
+      'Get the app: $kAppLink${kAppLink.contains('?') ? '&' : '?'}invite=$_code\n\n'
+      'When you sign up, enter my invitation code: $_code';
 
   Future<void> _copy() async {
     await Clipboard.setData(ClipboardData(text: _code));

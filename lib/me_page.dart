@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'profile_page.dart';
 import 'wallet_page.dart';
 import 'transaction_history_page.dart';
+import 'rewards/refer_page.dart';
 
 class MePage extends StatefulWidget {
   const MePage({super.key});
@@ -253,7 +254,7 @@ class _MePageState extends State<MePage> {
     return _menuGroup([
       _menuItem(icon: Icons.shield_outlined, title: 'Security Center', subtitle: 'Protect your funds', onTap: () {}),
       _menuItem(icon: Icons.support_agent_outlined, title: 'Customer Service Center', onTap: () {}),
-      _menuItem(icon: Icons.celebration_outlined, title: 'Invitation', subtitle: 'Invite friends and earn up to ₦6,300 Bonus', onTap: () {}),
+      _menuItem(icon: Icons.celebration_outlined, title: 'Invitation', subtitle: 'Invite friends and earn up to ₦6,300 Bonus', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReferPage()))),
       _menuItem(icon: Icons.dialpad_outlined, title: 'Mamash USSD', onTap: () {}),
       _menuItem(icon: Icons.star_border_rounded, title: 'Rate Us', onTap: () {}),
     ]);
