@@ -210,6 +210,8 @@ class _GiftCardsPageState extends State<GiftCardsPage> {
           children: [
             _brandBanner(),
             const SizedBox(height: 14),
+            _mamashHeader(),
+            const SizedBox(height: 12),
             _tabs(),
             const SizedBox(height: 18),
             if (_tab == 0) _send(),
@@ -218,6 +220,36 @@ class _GiftCardsPageState extends State<GiftCardsPage> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _mamashHeader() {
+    return Row(
+      children: [
+        Container(
+          width: 44,
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(13),
+            gradient: const LinearGradient(colors: [Color(0xFF3CF0B0), Color(0xFF0FA672)]),
+          ),
+          child: const Text('M',
+              style: TextStyle(color: Colors.white, fontSize: 27, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic)),
+        ),
+        const SizedBox(width: 12),
+        const Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Mamash Pay Gift Cards',
+                  style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+              Text('Our own cards. Send money as a gift to anyone.',
+                  style: TextStyle(color: Color(0xFFB5D4D0), fontSize: 12.5)),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -239,10 +271,10 @@ class _GiftCardsPageState extends State<GiftCardsPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Buy & sell gift cards',
+                  Text('Brand gift cards',
                       style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
                   SizedBox(height: 2),
-                  Text('Amazon, Apple, Google Play, Steam and more',
+                  Text('Buy & sell Amazon, Apple, Google Play, Steam and more',
                       style: TextStyle(color: Color(0xFFB5D4D0), fontSize: 12.5)),
                 ],
               ),
@@ -497,7 +529,7 @@ class _GiftCardsPageState extends State<GiftCardsPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Choose a card', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
+        const Text('Choose a Mamash Pay card', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
         const SizedBox(height: 10),
         ...GiftcardType.values.map((t) {
           final i = _info[t]!;
