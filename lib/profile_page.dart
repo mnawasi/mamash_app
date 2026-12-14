@@ -410,29 +410,6 @@ class _ProfilePageState extends State<ProfilePage> {
             ],
           ],
         ),
-        const SizedBox(height: 2),
-        Align(
-          alignment: Alignment.centerRight,
-          child: GestureDetector(
-            onTap: () => _goTo(const PersonalInformationPage()),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: _gold.withValues(alpha: 0.8)),
-                color: _gold.withValues(alpha: 0.08),
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.edit, color: _gold, size: 18),
-                  SizedBox(width: 6),
-                  Text('Edit', style: TextStyle(color: _gold, fontSize: 15, fontWeight: FontWeight.w600)),
-                ],
-              ),
-            ),
-          ),
-        ),
         if (_email.isNotEmpty)
           Text(_email, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFB5C6E8), fontSize: 14)),
         if (_phone.isNotEmpty)
@@ -450,7 +427,26 @@ class _ProfilePageState extends State<ProfilePage> {
               ],
             ),
           ),
+        // profCountry
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Row(
+            children: [
+              Text(CountryConfig.current.flag, style: const TextStyle(fontSize: 15)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(CountryConfig.current.name,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Color(0xFFD5DEF2), fontSize: 14)),
+              ),
+            ],
+          ),
+        ),
         const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(
@@ -468,6 +464,27 @@ class _ProfilePageState extends State<ProfilePage> {
                       color: _verified ? const Color(0xFF3DE0C8) : _gold, fontSize: 14, fontWeight: FontWeight.w600)),
             ],
           ),
+        ),
+          GestureDetector(
+            onTap: () => _goTo(const PersonalInformationPage()),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: _gold.withValues(alpha: 0.8)),
+                color: _gold.withValues(alpha: 0.08),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.edit, color: _gold, size: 16),
+                  SizedBox(width: 6),
+                  Text('Edit', style: TextStyle(color: _gold, fontSize: 14, fontWeight: FontWeight.w600)),
+                ],
+              ),
+            ),
+          ),
+        ],
         ),
       ],
     );
