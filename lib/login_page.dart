@@ -20,6 +20,18 @@ Future<void> rememberLogin(String phone, String email) async {
   } catch (_) {}
 }
 
+/// Remembers the user's name on this device so the login page can greet them.
+Future<void> rememberName(String? name) async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    if (name == null || name.trim().isEmpty) {
+      await prefs.remove('saved_name');
+    } else {
+      await prefs.setString('saved_name', name.trim());
+    }
+  } catch (_) {}
+}
+
 Future<void> rememberPhoto(String? b64) async {
   try {
     final prefs = await SharedPreferences.getInstance();
@@ -48,6 +60,7 @@ class _LoginPageState extends State<LoginPage> {
   String? _savedPhone;
   String? _savedEmail;
   String? _savedPhoto;
+  String? _savedName;
   bool _loading = false;
 
   @override
@@ -72,6 +85,7 @@ class _LoginPageState extends State<LoginPage> {
         _savedPhone = prefs.getString(_kSavedPhone);
         _savedEmail = prefs.getString(_kSavedEmail);
         _savedPhoto = prefs.getString('saved_photo');
+        _savedName = prefs.getString('saved_name');
       });
     } catch (_) {}
   }
@@ -82,18 +96,27 @@ class _LoginPageState extends State<LoginPage> {
       await prefs.remove(_kSavedPhone);
       await prefs.remove(_kSavedEmail);
       await prefs.remove('saved_photo');
+      await prefs.remove('saved_name');
     } catch (_) {}
     if (!mounted) return;
     setState(() {
       _savedPhone = null;
       _savedEmail = null;
       _savedPhoto = null;
+      _savedName = null;
       _pin.clear();
     });
   }
 
   void _msg(String t) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
+  }
+
+  String _greeting() {
+    final h = DateTime.now().hour;
+    if (h < 12) return 'Good morning';
+    if (h < 17) return 'Good afternoon';
+    return 'Good evening';
   }
 
   String _digits(String s) => s.replaceAll(RegExp(r'[^0-9]'), '');
@@ -173,6 +196,7 @@ class _LoginPageState extends State<LoginPage> {
           .signInWithEmailAndPassword(email: email, password: pin);
       var phone = raw;
       String? photo;
+      String? uname = cred.user?.displayName;
       try {
         final doc = await FirebaseFirestore.instance
             .collection('users')
@@ -183,9 +207,17 @@ class _LoginPageState extends State<LoginPage> {
         if (p != null && p.trim().isNotEmpty) phone = p.trim();
         final ph = d?['photoBase64'];
         if (ph is String && ph.isNotEmpty) photo = ph;
+        for (final k in ['fullName', 'name', 'displayName']) {
+          final v = d?[k];
+          if (v is String && v.trim().isNotEmpty) {
+            uname = v.trim();
+            break;
+          }
+        }
       } catch (_) {}
       await rememberLogin(phone, email);
       await rememberPhoto(photo);
+      await rememberName(uname);
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(
         context,
@@ -472,17 +504,25 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ),
                   const SizedBox(height: 22),
-                  RichText(
-                    text: const TextSpan(
-                      style: TextStyle(fontSize: 40, fontWeight: FontWeight.w800),
-                      children: [
-                        TextSpan(
-                            text: 'Welcome ',
-                            style: TextStyle(color: Colors.white)),
-                        TextSpan(text: 'back', style: TextStyle(color: _green)),
-                      ],
+                  if (_savedName != null && _savedName!.isNotEmpty)
+                    RichText(
+                      text: TextSpan(
+                        style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800, height: 1.15),
+                        children: [
+                          TextSpan(text: '${_greeting()},\n', style: const TextStyle(color: Colors.white)),
+                          TextSpan(text: _savedName!, style: const TextStyle(color: _green)),
+                        ],
+                      ),
+                    )
+                  else
+                    RichText(
+                      text: TextSpan(
+                        style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w800),
+                        children: [
+                          TextSpan(text: _greeting(), style: const TextStyle(color: Colors.white)),
+                        ],
+                      ),
                     ),
-                  ),
                   const SizedBox(height: 6),
                   const Text('Log in to continue to your wallet',
                       style: TextStyle(color: Colors.white54, fontSize: 18)),

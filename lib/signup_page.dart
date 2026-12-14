@@ -19,7 +19,7 @@ class _SignupState extends State<SignupPage> {
   static const Color _fieldBg = Color(0xFF0C1C1A);
   static const Color _green = Color(0xFF1FE5A0);
   static const Color _line = Color(0xFF1A3A33);
-  static const String _brandTag = 'Tech'; // text in the green chip next to "Mamash"
+  static const String _brandTag = 'Pay'; // text in the green chip next to "Mamash"
 
   final _name = TextEditingController();
   final _email = TextEditingController();
@@ -142,6 +142,7 @@ class _SignupState extends State<SignupPage> {
         _msg('Account created, but your profile could not be saved: $e');
       }
       await rememberLogin(fullPhone, email);
+      await rememberName(name);
       try {
         await user.sendEmailVerification();
       } catch (_) {}
@@ -576,7 +577,7 @@ class _SignupState extends State<SignupPage> {
             Expanded(child: Container(height: 1, color: _line)),
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 12),
-              child: Text('MAMASH PAY', style: TextStyle(color: Color(0xFFB5C4C0), fontSize: 11.5, letterSpacing: 3)),
+              child: Text('POWERED BY MAMASH TECH', style: TextStyle(color: Color(0xFFB5C4C0), fontSize: 11.5, letterSpacing: 3)),
             ),
             Expanded(child: Container(height: 1, color: _line)),
           ],
