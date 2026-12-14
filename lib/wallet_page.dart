@@ -10,8 +10,6 @@ import 'add_money_page.dart';
 import 'send_money_page.dart';
 import 'transaction_history_page.dart';
 import 'notification_page.dart';
-import 'bill_payment_page.dart';
-import 'profile_page.dart';
 
 class WalletPage extends StatefulWidget {
   const WalletPage({super.key});

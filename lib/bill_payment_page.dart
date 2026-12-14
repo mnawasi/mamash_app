@@ -4,7 +4,6 @@ import 'bill_requests_page.dart';
 import 'tv_subscription_page.dart';
 import 'airtime_page.dart';
 import 'buy_data_page.dart';
-import 'profile_page.dart';
 import 'electricity_page.dart';
 
 class BillPaymentPage extends StatefulWidget {

@@ -3,8 +3,6 @@ import '../buy_data_page.dart';
 import '../betting_page.dart';
 import '../airtime_page.dart';
 import '../bill_payment_page.dart';
-import '../wallet_page.dart';
-import '../profile_page.dart';
 import '../survey_page.dart';
 import 'refer_page.dart';
 import 'play4achild_page.dart';
