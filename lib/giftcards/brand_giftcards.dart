@@ -116,18 +116,62 @@ InputDecoration _dec(String label, {String? hint}) => InputDecoration(
       focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _green)),
     );
 
-Widget _logo(_Brand b, double size) => Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: b.color.withValues(alpha: 0.18),
-        border: Border.all(color: b.color, width: 1.6),
-      ),
-      child: Text(b.name.substring(0, 1),
-          style: TextStyle(color: b.color, fontSize: size * 0.42, fontWeight: FontWeight.w900)),
-    );
+// Card colors for each brand (colors only, no logos).
+const Map<String, List<Color>> _themes = {
+  'amazon': [Color(0xFF131A22), Color(0xFF37475A)],
+  'apple': [Color(0xFF3A3A3C), Color(0xFF000000)],
+  'googleplay': [Color(0xFF00A86B), Color(0xFF2979FF)],
+  'steam': [Color(0xFF171A21), Color(0xFF2A475E)],
+  'netflix': [Color(0xFF0B0B0B), Color(0xFFB20710)],
+  'spotify': [Color(0xFF0E0E0E), Color(0xFF1DB954)],
+  'xbox': [Color(0xFF0E7A0D), Color(0xFF084D08)],
+  'playstation': [Color(0xFF003791), Color(0xFF0070D1)],
+  'walmart': [Color(0xFF0071CE), Color(0xFF004C91)],
+  'ebay': [Color(0xFFE53238), Color(0xFF0064D2)],
+  'nike': [Color(0xFF111111), Color(0xFFFA5400)],
+  'sephora': [Color(0xFF000000), Color(0xFF555555)],
+};
+
+Widget _brandCard(_Brand b, {double? w, double? h}) {
+  final t = _themes[b.id] ?? [b.color, b.color];
+  return Container(
+    width: w,
+    height: h,
+    padding: const EdgeInsets.all(10),
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(16),
+      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: t),
+      border: Border.all(color: Colors.white24),
+      boxShadow: [BoxShadow(color: t.last.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 4))],
+    ),
+    child: Stack(
+      children: [
+        Positioned(
+          right: -26,
+          top: -26,
+          child: Container(
+            width: 80,
+            height: 80,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.09)),
+          ),
+        ),
+        Align(
+          alignment: Alignment.center,
+          child: Text(b.name,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900)),
+        ),
+        const Align(
+          alignment: Alignment.bottomLeft,
+          child: Text('GIFT CARD', style: TextStyle(color: Colors.white70, fontSize: 8.5, letterSpacing: 1.6)),
+        ),
+      ],
+    ),
+  );
+}
 
 Widget _button(String? label, VoidCallback? onTap) => GestureDetector(
       onTap: onTap,
@@ -201,29 +245,12 @@ class _BrandGiftCardsPageState extends State<BrandGiftCardsPage> {
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
-            childAspectRatio: 0.92,
+            childAspectRatio: 1.45,
             children: list.map((b) {
               return GestureDetector(
                 onTap: () => Navigator.push(
                     context, MaterialPageRoute(builder: (_) => BrandTradePage(brandId: b.id, sell: _sell))),
-                child: Container(
-                  decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: _line)),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      _logo(b, 52),
-                      const SizedBox(height: 10),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        child: Text(b.name,
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
-                      ),
-                    ],
-                  ),
-                ),
+                child: _brandCard(b),
               );
             }).toList(),
           ),
@@ -381,7 +408,7 @@ class _BrandTradePageState extends State<BrandTradePage> {
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
         children: [
           Row(children: [
-            _logo(_b, 56),
+            _brandCard(_b, w: 110, h: 70),
             const SizedBox(width: 14),
             Expanded(
               child: Text(sell ? 'Sell your ${_b.name} card' : 'Buy a ${_b.name} card',
