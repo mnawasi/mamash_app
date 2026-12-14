@@ -27,6 +27,9 @@ class _SignupState extends State<SignupPage> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   final _invite = TextEditingController();
+  final _smsCode = TextEditingController();
+  String? _verificationId;
+  bool _sending = false;
 
   CountryConfig? _country;
   DateTime? _dob;
@@ -44,6 +47,7 @@ class _SignupState extends State<SignupPage> {
     _password.dispose();
     _confirm.dispose();
     _invite.dispose();
+    _smsCode.dispose();
     super.dispose();
   }
 
@@ -64,6 +68,36 @@ class _SignupState extends State<SignupPage> {
       default:
         return 'Could not create your account. Please try again.';
     }
+  }
+
+  Future<void> _sendCode() async {
+    final c = _country;
+    final digits = _phone.text.replaceAll(RegExp(r'[^0-9]'), '').replaceFirst(RegExp(r'^0+'), '');
+    if (c == null) return _msg('Select your country first');
+    if (digits.length < 7 || digits.length > 11) return _msg('Enter your phone number first');
+    final full = '${c.dial}$digits';
+    setState(() => _sending = true);
+    await FirebaseAuth.instance.verifyPhoneNumber(
+      phoneNumber: full,
+      timeout: const Duration(seconds: 60),
+      verificationCompleted: (_) {},
+      verificationFailed: (e) {
+        if (!mounted) return;
+        setState(() => _sending = false);
+        _msg(e.code == 'too-many-requests'
+            ? 'Too many attempts. Try again later.'
+            : 'Could not send the code. Check the number and try again.');
+      },
+      codeSent: (id, _) {
+        if (!mounted) return;
+        setState(() {
+          _verificationId = id;
+          _sending = false;
+        });
+        _msg('Code sent to $full');
+      },
+      codeAutoRetrievalTimeout: (id) => _verificationId = id,
+    );
   }
 
   Future<void> _submit() async {
@@ -94,6 +128,19 @@ class _SignupState extends State<SignupPage> {
       final cred = await FirebaseAuth.instance.createUserWithEmailAndPassword(email: email, password: _password.text);
       final user = cred.user!;
       await user.updateDisplayName(name);
+
+      // If the user typed the SMS code, link and verify the phone number now.
+      final vid = _verificationId;
+      final sms = _smsCode.text.trim();
+      if (vid != null && sms.length == 6) {
+        try {
+          await user.linkWithCredential(PhoneAuthProvider.credential(verificationId: vid, smsCode: sms));
+        } on FirebaseAuthException catch (e) {
+          _msg(e.code == 'invalid-verification-code'
+              ? 'The phone code was wrong. You can verify your phone later.'
+              : 'Could not verify the phone now. You can verify it later.');
+        }
+      }
 
       // Every user gets an invitation code (first 6 characters of their id).
       final myCode = (user.uid.length >= 6 ? user.uid.substring(0, 6) : user.uid).toUpperCase();
@@ -344,6 +391,25 @@ class _SignupState extends State<SignupPage> {
             Icons.phone_outlined,
             'Phone Number',
             _text(_phone, 'Enter your phone number', type: TextInputType.phone, prefix: c == null ? null : '${c.dial} '),
+          ),
+          _shell(
+            Icons.sms_outlined,
+            'Verification Code (optional)',
+            _text(_smsCode, '6-digit code from SMS', type: TextInputType.number),
+            trailing: GestureDetector(
+              onTap: _sending ? null : _sendCode,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: _green),
+                ),
+                child: _sending
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: _green))
+                    : Text(_verificationId == null ? 'Send code' : 'Resend',
+                        style: const TextStyle(color: _green, fontSize: 13.5, fontWeight: FontWeight.w700)),
+              ),
+            ),
           ),
           _shell(
             Icons.public,
