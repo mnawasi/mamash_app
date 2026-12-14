@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'confirm_sheet.dart';
 import 'transaction_history_page.dart';
 import 'package:flutter/services.dart';
 import 'country_config.dart';
@@ -87,23 +88,17 @@ class _BettingPageState extends State<BettingPage> {
       return _msg('Enter an amount between ${CountryConfig.current.symbol}${CountryConfig.current.betMin} and ${CountryConfig.current.symbol}${CountryConfig.groupInt(CountryConfig.current.betMax)}');
     }
     final pay = _payFor(amt);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        backgroundColor: _card,
-        title: const Text('Confirm funding', style: TextStyle(color: Colors.white)),
-        content: Text(
-          'Fund $_provider\nUser ID: $id\nAmount: ${CountryConfig.current.symbol}${_fmt(amt)}\nYou pay: ${CountryConfig.current.symbol}${_fmt(pay)}',
-          style: const TextStyle(color: Colors.white70, height: 1.5),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Confirm', style: TextStyle(color: _green)),
-          ),
-        ],
-      ),
+    final ok = await showConfirmSheet(
+      context,
+      title: 'Confirm funding',
+      amount: '${CountryConfig.current.symbol}${_fmt(pay)}',
+      subtitle: 'Fund $_provider',
+      icon: Icons.sports_soccer,
+      rows: [
+        ConfirmRow('Provider', _provider),
+        ConfirmRow('User ID', id),
+        ConfirmRow('Funding amount', '${CountryConfig.current.symbol}${_fmt(amt)}'),
+      ],
     );
     if (ok == true) _fundWallet(id, amt, pay);
   }

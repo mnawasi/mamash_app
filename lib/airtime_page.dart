@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'confirm_sheet.dart';
 
 class AirtimePage extends StatefulWidget {
   const AirtimePage({super.key});
@@ -238,23 +239,17 @@ class _AirtimePageState extends State<AirtimePage> {
     if (digits.length < 7) return _msg('Enter a valid phone number');
     if (_amount == null) return _msg('Select an amount');
 
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        backgroundColor: _panel,
-        title: const Text('Confirm top-up', style: TextStyle(color: Colors.white)),
-        content: Text(
-          '${_amt.symbol}${_fmt(_amount!)} $_network airtime\nto ${_country.dial} ${_phone.text.trim()}\n(${_country.name})',
-          style: const TextStyle(color: Colors.white70, height: 1.5),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Confirm', style: TextStyle(color: _green)),
-          ),
-        ],
-      ),
+    final ok = await showConfirmSheet(
+      context,
+      title: 'Confirm top-up',
+      amount: '${_amt.symbol}${_fmt(_amount!)}',
+      subtitle: '$_network airtime',
+      icon: Icons.phone_android,
+      rows: [
+        ConfirmRow('Phone number', '${_country.dial} ${_phone.text.trim()}'),
+        ConfirmRow('Network', _network),
+        ConfirmRow('Country', _country.name),
+      ],
     );
     if (ok == true) _purchase();
   }

@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'confirm_sheet.dart';
 import 'transaction_history_page.dart';
 
 class BuyDataPage extends StatefulWidget {
@@ -306,23 +307,17 @@ class _BuyDataPageState extends State<BuyDataPage> {
     if (digits.length < 7) return _msg('Enter a valid phone number');
     final plan = _current[_selected];
 
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        backgroundColor: _panel,
-        title: const Text('Confirm purchase', style: TextStyle(color: Colors.white)),
-        content: Text(
-          '${plan.size} $_network data (${plan.validity})\n$_sym${_fmt(plan.price)}\nto ${_country.dial} ${_phone.text.trim()}',
-          style: const TextStyle(color: Colors.white70, height: 1.5),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Confirm', style: TextStyle(color: _green)),
-          ),
-        ],
-      ),
+    final ok = await showConfirmSheet(
+      context,
+      title: 'Confirm purchase',
+      amount: '$_sym${_fmt(plan.price)}',
+      subtitle: '${plan.size} $_network data',
+      icon: Icons.wifi,
+      rows: [
+        ConfirmRow('Phone number', '${_country.dial} ${_phone.text.trim()}'),
+        ConfirmRow('Network', _network),
+        ConfirmRow('Validity', '${plan.validity}'),
+      ],
     );
     if (ok == true) _purchase(plan);
   }

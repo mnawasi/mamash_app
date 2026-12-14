@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'confirm_sheet.dart';
 import 'package:flutter/services.dart';
 
 class ConvertPage extends StatefulWidget {
@@ -116,26 +117,16 @@ class _ConvertPageState extends State<ConvertPage> {
     if (amt <= 0) return _msg('Enter the amount you want to convert');
     if (amt > _balance) return _msg('Not enough ${_from.code} in your wallet');
 
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        backgroundColor: _panel,
-        title: const Text('Confirm conversion', style: TextStyle(color: Colors.white)),
-        content: Text(
-          'You convert: ${_from.symbol}${_money(amt)} ${_from.code}\n'
-          'Rate: 1 ${_from.code} \u2248 ${_to.symbol}${_money(_rate, decimals: _rate < 1 ? 6 : 2)}\n'
-          'Fee: ${_feePercent == 0 ? 'Free' : '${_from.symbol}${_money(_fee)}'}\n'
-          'You receive: ${_to.symbol}${_money(_toAmount)} ${_to.code}',
-          style: const TextStyle(color: Colors.white70, height: 1.6),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Confirm', style: TextStyle(color: _green)),
-          ),
-        ],
-      ),
+    final ok = await showConfirmSheet(
+      context,
+      title: 'Confirm conversion',
+      amount: '${_from.symbol}${_money(amt)} ${_from.code}',
+      icon: Icons.swap_horiz,
+      rows: [
+        ConfirmRow('Rate', '1 ${_from.code} \u2248 ${_to.symbol}${_money(_rate, decimals: _rate < 1 ? 6 : 2)}'),
+        ConfirmRow('Fee', _feePercent == 0 ? 'Free' : '${_from.symbol}${_money(_fee)}'),
+        ConfirmRow('You receive', '${_to.symbol}${_money(_toAmount)} ${_to.code}'),
+      ],
     );
     if (ok == true) _convert();
   }

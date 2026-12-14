@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'confirm_sheet.dart';
 import 'transaction_history_page.dart';
 import 'package:flutter/services.dart';
 
@@ -131,23 +132,19 @@ class _InternationalTransferPageState extends State<InternationalTransferPage> {
     if (_bank.text.trim().isEmpty) return _msg('Enter the recipient bank');
     if (_sendAmount <= 0) return _msg('Enter the amount you want to send');
 
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        backgroundColor: _panel,
-        title: const Text('Confirm transfer', style: TextStyle(color: Colors.white)),
-        content: Text(
-          'To: ${_name.text.trim()}\n${_bank.text.trim()} \u2022 ${_account.text.trim()}\nCountry: ${_dest.name}\n\nYou send: \u20a6${_money(_sendAmount)}\nThey get: ${_dest.symbol}${_money(_receiveAmount)} (estimated)\nFee: Free',
-          style: const TextStyle(color: Colors.white70, height: 1.5),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Confirm', style: TextStyle(color: _green)),
-          ),
-        ],
-      ),
+    final ok = await showConfirmSheet(
+      context,
+      title: 'Confirm transfer',
+      amount: '\u20a6${_money(_sendAmount)}',
+      subtitle: 'to ${_name.text.trim()}',
+      icon: Icons.public,
+      rows: [
+        ConfirmRow('Bank', _bank.text.trim()),
+        ConfirmRow('Account', _account.text.trim()),
+        ConfirmRow('Country', _dest.name),
+        ConfirmRow('They get', '${_dest.symbol}${_money(_receiveAmount)} (estimated)'),
+        const ConfirmRow('Fee', 'Free'),
+      ],
     );
     if (ok == true) _submit();
   }

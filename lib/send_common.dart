@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'country_config.dart';
+import 'confirm_sheet.dart';
 
 class SendTheme {
   static const Color bg = Color(0xFF050B14);
@@ -365,23 +366,34 @@ class SendButton extends StatelessWidget {
   }
 }
 
-Future<bool> confirmSend(BuildContext context, String title, List<String> lines) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (_) => AlertDialog(
-      backgroundColor: SendTheme.panel,
-      title: Text(title, style: const TextStyle(color: Colors.white)),
-      content: Text(lines.join('\n'), style: const TextStyle(color: Colors.white70, height: 1.6)),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-        TextButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: const Text('Confirm', style: TextStyle(color: SendTheme.green)),
-        ),
-      ],
-    ),
+Future<bool> confirmSend(BuildContext context, String title, List<String> lines) {
+  String amount = '';
+  final rows = <ConfirmRow>[];
+  final notes = <String>[];
+  for (final l in lines) {
+    final t = l.trim();
+    if (t.isEmpty) continue;
+    final i = t.indexOf(': ');
+    if (i < 1) {
+      notes.add(t);
+      continue;
+    }
+    final k = t.substring(0, i);
+    final v = t.substring(i + 2);
+    if (k == 'Amount' && amount.isEmpty) {
+      amount = v;
+    } else {
+      rows.add(ConfirmRow(k, v));
+    }
+  }
+  return showConfirmSheet(
+    context,
+    title: title,
+    amount: amount.isEmpty ? '-' : amount,
+    rows: rows,
+    note: notes.isEmpty ? null : notes.join('\n'),
+    icon: Icons.send_rounded,
   );
-  return ok == true;
 }
 
 Future<String?> pickFromList(BuildContext context, String title, List<String> items) {
