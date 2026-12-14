@@ -534,43 +534,71 @@ class _GiftCardsPageState extends State<GiftCardsPage> {
         ...GiftcardType.values.map((t) {
           final i = _info[t]!;
           final sel = _type == t;
+          final List<Color> grad = t == GiftcardType.mama
+              ? const [Color(0xFFB07A14), Color(0xFF3B2A06)]
+              : t == GiftcardType.lucky
+                  ? const [Color(0xFF12906A), Color(0xFF062A22)]
+                  : const [Color(0xFFB0245A), Color(0xFF3A0B2A)];
           return GestureDetector(
             onTap: () => setState(() => _type = t),
             child: Container(
-              margin: const EdgeInsets.only(bottom: 10),
+              height: 112,
+              margin: const EdgeInsets.only(bottom: 12),
               padding: const EdgeInsets.all(14),
+              clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
-                color: sel ? i.color.withValues(alpha: 0.12) : _panel,
-                border: Border.all(color: sel ? i.color : _line, width: sel ? 1.6 : 1),
+                borderRadius: BorderRadius.circular(20),
+                gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: grad),
+                border: Border.all(color: sel ? Colors.white : Colors.white24, width: sel ? 2 : 1),
+                boxShadow: [BoxShadow(color: grad.first.withValues(alpha: 0.4), blurRadius: 12, offset: const Offset(0, 5))],
               ),
-              child: Row(
+              child: Stack(
                 children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), color: i.color.withValues(alpha: 0.2)),
-                    child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => _showMessage(t),
-                    child: SizedBox(
-                      width: 48,
-                      height: 48,
-                      child: Icon(i.icon, color: i.color, size: 26),
+                  Positioned(
+                    right: -34,
+                    top: -34,
+                    child: Container(
+                      width: 120,
+                      height: 120,
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.08)),
                     ),
                   ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  Positioned.fill(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        Text(i.title, style: const TextStyle(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.w800)),
-                        Text(i.sub, style: const TextStyle(color: Color(0xFFB5D4D0), fontSize: 13)),
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _showMessage(t),
+                          child: Container(
+                            width: 50,
+                            height: 50,
+                            decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), color: Colors.white.withValues(alpha: 0.18)),
+                            child: Icon(i.icon, color: Colors.white, size: 27),
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(i.title, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
+                              Text(i.sub, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                            ],
+                          ),
+                        ),
+                        if (sel) const Icon(Icons.check_circle, color: Colors.white, size: 26),
                       ],
                     ),
                   ),
-                  if (sel) Icon(Icons.check_circle, color: i.color),
+                  const Align(
+                    alignment: Alignment.bottomRight,
+                    child: Padding(
+                      padding: EdgeInsets.only(right: 0),
+                      child: Text('MAMASH PAY GIFT CARD', style: TextStyle(color: Colors.white60, fontSize: 8.5, letterSpacing: 1.6)),
+                    ),
+                  ),
                 ],
               ),
             ),
