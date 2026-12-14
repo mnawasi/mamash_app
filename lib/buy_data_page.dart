@@ -1,7 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'batch_b_pages.dart';
 import 'transaction_history_page.dart';
 
 class BuyDataPage extends StatefulWidget {
@@ -655,27 +654,7 @@ class _BuyDataPageState extends State<BuyDataPage> {
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
-              GestureDetector(
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SavedContactsPage())),
-                child: Container(
-                  height: 48,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(24),
-                    color: _green.withValues(alpha: 0.12),
-                    border: Border.all(color: _green),
-                  ),
-                  child: const Row(
-                    children: [
-                      Icon(Icons.person, color: _green, size: 22),
-                      SizedBox(width: 6),
-                      Text('Add\nContact', style: TextStyle(color: _green, fontSize: 11, height: 1.2)),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+                          ],
           ),
         ],
       ),

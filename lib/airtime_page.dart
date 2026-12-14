@@ -1,7 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'batch_b_pages.dart';
 
 class AirtimePage extends StatefulWidget {
   const AirtimePage({super.key});
@@ -557,27 +556,7 @@ class _AirtimePageState extends State<AirtimePage> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    GestureDetector(
-                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SavedContactsPage())),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(12),
-                              color: _green.withValues(alpha: 0.12),
-                              border: Border.all(color: _green),
-                            ),
-                            child: const Icon(Icons.person, color: _green),
-                          ),
-                          const SizedBox(width: 6),
-                          const Text('Save\nContact', style: TextStyle(color: _green, fontSize: 11, height: 1.2)),
-                        ],
-                      ),
-                    ),
-                  ],
+                                      ],
                 ),
               ],
             ),
