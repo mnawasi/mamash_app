@@ -531,79 +531,90 @@ class _GiftCardsPageState extends State<GiftCardsPage> {
       children: [
         const Text('Choose a Mamash Pay card', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
         const SizedBox(height: 10),
-        ...GiftcardType.values.map((t) {
-          final i = _info[t]!;
-          final sel = _type == t;
-          final List<Color> grad = t == GiftcardType.mama
-              ? const [Color(0xFFB07A14), Color(0xFF3B2A06)]
-              : t == GiftcardType.lucky
-                  ? const [Color(0xFF12906A), Color(0xFF062A22)]
-                  : const [Color(0xFFB0245A), Color(0xFF3A0B2A)];
-          return GestureDetector(
-            onTap: () => setState(() => _type = t),
-            child: Container(
-              height: 112,
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(14),
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
-                gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: grad),
-                border: Border.all(color: sel ? Colors.white : Colors.white24, width: sel ? 2 : 1),
-                boxShadow: [BoxShadow(color: grad.first.withValues(alpha: 0.4), blurRadius: 12, offset: const Offset(0, 5))],
-              ),
-              child: Stack(
-                children: [
-                  Positioned(
-                    right: -34,
-                    top: -34,
-                    child: Container(
-                      width: 120,
-                      height: 120,
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.08)),
+        // mamashGrid
+        GridView.count(
+          crossAxisCount: 3,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 1.45,
+          children: GiftcardType.values.map((t) {
+            final i = _info[t]!;
+            final sel = _type == t;
+            final List<Color> grad = t == GiftcardType.mama
+                ? const [Color(0xFFB07A14), Color(0xFF3B2A06)]
+                : t == GiftcardType.lucky
+                    ? const [Color(0xFF12906A), Color(0xFF062A22)]
+                    : const [Color(0xFFB0245A), Color(0xFF3A0B2A)];
+            return GestureDetector(
+              onTap: () => setState(() => _type = t),
+              child: Container(
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: grad),
+                  border: Border.all(color: sel ? Colors.white : Colors.white24, width: sel ? 2 : 1),
+                ),
+                child: Stack(
+                  children: [
+                    Positioned(
+                      right: -16,
+                      top: -16,
+                      child: Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.10)),
+                      ),
                     ),
-                  ),
-                  Positioned.fill(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => _showMessage(t),
-                          child: Container(
-                            width: 50,
-                            height: 50,
-                            decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), color: Colors.white.withValues(alpha: 0.18)),
-                            child: Icon(i.icon, color: Colors.white, size: 27),
-                          ),
+                    Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(i.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
+                            const SizedBox(height: 2),
+                            const Text('GIFT CARD', style: TextStyle(color: Colors.white70, fontSize: 7.5, letterSpacing: 1.2)),
+                          ],
                         ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(i.title, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
-                              Text(i.sub, style: const TextStyle(color: Colors.white70, fontSize: 13)),
-                            ],
-                          ),
+                      ),
+                    ),
+                    Positioned(
+                      left: 4,
+                      top: 4,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _showMessage(t),
+                        child: Padding(
+                          padding: const EdgeInsets.all(2),
+                          child: Icon(i.icon, color: Colors.white70, size: 15),
                         ),
-                        if (sel) const Icon(Icons.check_circle, color: Colors.white, size: 26),
-                      ],
+                      ),
                     ),
-                  ),
-                  const Align(
-                    alignment: Alignment.bottomRight,
-                    child: Padding(
-                      padding: EdgeInsets.only(right: 0),
-                      child: Text('MAMASH PAY GIFT CARD', style: TextStyle(color: Colors.white60, fontSize: 8.5, letterSpacing: 1.6)),
+                    if (sel)
+                      const Positioned(
+                        right: 5,
+                        bottom: 4,
+                        child: Icon(Icons.check_circle, color: Colors.white, size: 16),
+                      ),
+                    const Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 4,
+                      child: Text('MAMASH PAY', textAlign: TextAlign.center, style: TextStyle(color: Colors.white54, fontSize: 6.5, letterSpacing: 1.2)),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          );
-        }),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 8),
+        Text(_info[_type]!.sub, style: const TextStyle(color: Colors.white54, fontSize: 13)),
         const SizedBox(height: 10),
         const Text('Amount', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
         const SizedBox(height: 10),

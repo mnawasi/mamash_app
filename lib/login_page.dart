@@ -424,9 +424,18 @@ class _LoginPageState extends State<LoginPage> {
             child: CustomPaint(painter: _WavePainter()),
           ),
           SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(22, 14, 22, 210),
-              child: Column(
+            child: LayoutBuilder(builder: (context, box) {
+             return SizedBox(
+              height: box.maxHeight,
+              child: Padding(
+               padding: const EdgeInsets.fromLTRB(22, 8, 22, 64),
+               child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.topCenter,
+                child: SizedBox(
+                 width: box.maxWidth - 44,
+                 child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
@@ -477,11 +486,11 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 14),
                   Center(
                     child: Container(
-                      width: 96,
-                      height: 96,
+                      width: 80,
+                      height: 80,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: const Color(0xFF0B1F1A),
@@ -499,38 +508,38 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                       child: (_savedPhoto == null || _savedPhoto!.isEmpty)
                           ? const Icon(Icons.person,
-                              color: Colors.white38, size: 54)
+                              color: Colors.white38, size: 44)
                           : null,
                     ),
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 12),
                   if (_savedName != null && _savedName!.isNotEmpty)
                     RichText(
                       text: TextSpan(
-                        style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800, height: 1.15),
+                        style: const TextStyle(fontFamily: 'Roboto', fontSize: 17, fontWeight: FontWeight.w400, height: 1.3, letterSpacing: 0.2),
                         children: [
-                          TextSpan(text: '${_greeting()},\n', style: const TextStyle(color: Colors.white)),
-                          TextSpan(text: _savedName!, style: const TextStyle(color: _green)),
+                          TextSpan(text: '${_greeting()},\n', style: const TextStyle(color: Colors.white70)),
+                          TextSpan(text: _savedName!, style: const TextStyle(color: _green, fontSize: 22, fontWeight: FontWeight.w600)),
                         ],
                       ),
                     )
                   else
                     RichText(
                       text: TextSpan(
-                        style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w800),
+                        style: const TextStyle(fontFamily: 'Roboto', fontSize: 22, fontWeight: FontWeight.w600),
                         children: [
                           TextSpan(text: _greeting(), style: const TextStyle(color: Colors.white)),
                         ],
                       ),
                     ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   const Text('Log in to continue to your wallet',
-                      style: TextStyle(color: Colors.white54, fontSize: 18)),
-                  const SizedBox(height: 28),
+                      style: TextStyle(color: Colors.white54, fontSize: 14)),
+                  const SizedBox(height: 16),
                   _row('Username', _usernameField()),
                   const SizedBox(height: 16),
                   _row('PIN', _pinField()),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 4),
                   Align(
                     alignment: Alignment.centerRight,
                     child: GestureDetector(
@@ -553,7 +562,7 @@ class _LoginPageState extends State<LoginPage> {
                           child: CircularProgressIndicator(color: _green)),
                     ),
                   if (saved != null) ...[
-                    const SizedBox(height: 40),
+                    const SizedBox(height: 8),
                     Center(
                       child: Wrap(
                         alignment: WrapAlignment.center,
@@ -577,7 +586,7 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 8),
                   Center(
                     child: GestureDetector(
                       onTap: () => _msg('Agent locations are coming soon'),
@@ -596,15 +605,15 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 44),
+                  const SizedBox(height: 14),
                   Center(
                     child: GestureDetector(
                       onTap: () => _msg('Biometric login is coming soon'),
                       child: Column(
                         children: [
                           Container(
-                            width: 110,
-                            height: 110,
+                            width: 84,
+                            height: 84,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               border: Border.all(color: _green, width: 2),
@@ -615,21 +624,25 @@ class _LoginPageState extends State<LoginPage> {
                               ],
                             ),
                             child: const Icon(Icons.fingerprint,
-                                color: _green, size: 62),
+                                color: _green, size: 48),
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 8),
                           const Text('Use biometrics',
                               style: TextStyle(
                                   color: Colors.white,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w700)),
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600)),
                         ],
                       ),
                     ),
                   ),
                 ],
+                 ),
+                ),
+               ),
               ),
-            ),
+             );
+            }),
           ),
           Positioned(
             left: 0,
