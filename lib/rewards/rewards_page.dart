@@ -57,13 +57,6 @@ class _RewardsPageState extends State<RewardsPage> {
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
   }
 
-  void _scrollToDaily() {
-    final ctx = _dailyKey.currentContext;
-    if (ctx != null) {
-      Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 400), curve: Curves.easeOut);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -592,56 +585,4 @@ class _RewardsPageState extends State<RewardsPage> {
     );
   }
 
-  // ---------- Bottom bar ----------
-  Widget _bottomBar() {
-    Widget item(IconData icon, String label, bool sel, VoidCallback onTap) {
-      return Expanded(
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, color: sel ? _green : Colors.white70, size: 28),
-              const SizedBox(height: 3),
-              Text(label,
-                  style: TextStyle(
-                      color: sel ? _green : Colors.white70, fontSize: 12, fontWeight: sel ? FontWeight.w700 : FontWeight.w500)),
-              const SizedBox(height: 4),
-              Container(
-                width: 44,
-                height: 3,
-                decoration: BoxDecoration(
-                  color: sel ? _green : Colors.transparent,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return SafeArea(
-      top: false,
-      child: Container(
-        height: 72,
-        margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-        padding: const EdgeInsets.only(top: 8),
-        decoration: BoxDecoration(
-          color: _panel,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: _green.withValues(alpha: 0.4)),
-        ),
-        child: Row(
-          children: [
-            item(Icons.home_outlined, 'Home', false, () => Navigator.pop(context)),
-            item(Icons.card_giftcard, 'Rewards', true, () {}),
-            item(Icons.account_balance_wallet_outlined, 'Wallet', false, () => _goTo(const WalletPage())),
-            item(Icons.person_outline, 'Profile', false, () => _goTo(const ProfilePage())),
-          ],
-        ),
-      ),
-    );
-  }
 }

@@ -55,10 +55,6 @@ class _SendMoneyPageState extends State<SendMoneyPage> {
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
   }
 
-  void _soon(String what) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$what coming soon...')));
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(

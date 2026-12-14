@@ -32,9 +32,6 @@ class _AirtimePageState extends State<AirtimePage> {
   static const Color _green = Color(0xFF1FE5A0);
   static const Color _line = Color(0xFF1B2B40);
 
-  // Placeholder rate for the USD hint. Replace with a live rate later.
-  static const double _ngnPerUsd = 1450;
-
   static const _countries = [
     _Country('Nigeria', '\u{1F1F3}\u{1F1EC}', '+234', ['MTN', 'Airtel', 'Glo', '9mobile']),
     _Country('Ghana', '\u{1F1EC}\u{1F1ED}', '+233', ['MTN', 'Telecel (Vodafone)', 'AT (AirtelTigo)']),

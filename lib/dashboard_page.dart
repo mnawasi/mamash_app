@@ -37,7 +37,6 @@ class _DashboardPageState extends State<DashboardPage> {
   static const int _unreadNotifications = 0;
 
   bool _balanceHidden = false;
-  final int _selectedNavIndex = 0;
   String _accountNumber = '';
   String _dollarAccountNumber = '';
   CountryConfig _country = CountryConfig.all[0];
@@ -199,10 +198,6 @@ class _DashboardPageState extends State<DashboardPage> {
 
   void _goTo(Widget page) {
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
-  }
-
-  void _soon(String what) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$what coming soon...')));
   }
 
   void _copy(String text) {

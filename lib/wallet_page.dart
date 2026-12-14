@@ -76,10 +76,6 @@ class _WalletPageState extends State<WalletPage> {
 
   bool _hidden = false;
 
-  void _msg(String t) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
-  }
-
   void _goTo(Widget page) {
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
   }
@@ -756,56 +752,4 @@ class _WalletPageState extends State<WalletPage> {
     );
   }
 
-  // ---------- Bottom bar ----------
-  Widget _bottomBar() {
-    Widget item(IconData icon, String label, bool sel, VoidCallback onTap) {
-      return Expanded(
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, color: sel ? _green : Colors.white70, size: 28),
-              const SizedBox(height: 3),
-              Text(label,
-                  style: TextStyle(
-                      color: sel ? _green : Colors.white70, fontSize: 12, fontWeight: sel ? FontWeight.w700 : FontWeight.w500)),
-              const SizedBox(height: 4),
-              Container(
-                width: 44,
-                height: 3,
-                decoration: BoxDecoration(
-                  color: sel ? _green : Colors.transparent,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return SafeArea(
-      top: false,
-      child: Container(
-        height: 72,
-        margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-        padding: const EdgeInsets.only(top: 8),
-        decoration: BoxDecoration(
-          color: _panel,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: _green.withValues(alpha: 0.35)),
-        ),
-        child: Row(
-          children: [
-            item(Icons.home_rounded, 'Home', true, () => Navigator.pop(context)),
-            item(Icons.receipt_long, 'My Bills', false, () => _goTo(const BillPaymentPage())),
-            item(Icons.history, 'History', false, () => _goTo(const TransactionHistoryPage())),
-            item(Icons.person_outline, 'Profile', false, () => _goTo(const ProfilePage())),
-          ],
-        ),
-      ),
-    );
-  }
 }
