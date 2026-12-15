@@ -511,7 +511,7 @@ class _GiftCardsPageState extends State<GiftCardsPage> {
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(26)),
                   ),
-                  child: const Text('Send Love Now \u{1F48C}',
+                  child: const Text('Save message',
                       style: TextStyle(
                           color: Colors.black,
                           fontSize: 16,
@@ -548,7 +548,7 @@ class _GiftCardsPageState extends State<GiftCardsPage> {
                     ? const [Color(0xFF12906A), Color(0xFF062A22)]
                     : const [Color(0xFFB0245A), Color(0xFF3A0B2A)];
             return GestureDetector(
-              onTap: () => setState(() => _type = t),
+              onTap: () => _showMessage(t),
               child: Container(
                 clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
@@ -615,31 +615,49 @@ class _GiftCardsPageState extends State<GiftCardsPage> {
         ),
         const SizedBox(height: 8),
         Text(_info[_type]!.sub, style: const TextStyle(color: Colors.white54, fontSize: 13)),
-        const SizedBox(height: 10),
-        const Text('Amount', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: _amounts.map((a) {
-            final sel = _amount == a;
-            return GestureDetector(
-              onTap: () => setState(() => _amount = a),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  color: sel ? _green.withValues(alpha: 0.15) : _panel,
-                  border: Border.all(color: sel ? _green : _line, width: sel ? 1.6 : 1),
-                ),
-                child: Text(_naira(a),
-                    style: TextStyle(color: sel ? _green : Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 16),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: _panel,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: _line),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Buy ${_info[_type]!.title} gift card',
+                  style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              const Text('Tap a card above to write its short note, then pick an amount.',
+                  style: TextStyle(color: Colors.white54, fontSize: 12)),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: _amounts.map((a) {
+                  final sel = _amount == a;
+                  return GestureDetector(
+                    onTap: () => setState(() => _amount = a),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        color: sel ? _green.withValues(alpha: 0.15) : _bg,
+                        border: Border.all(color: sel ? _green : _line, width: sel ? 1.6 : 1),
+                      ),
+                      child: Text(_naira(a),
+                          style: TextStyle(color: sel ? _green : Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+                    ),
+                  );
+                }).toList(),
               ),
-            );
-          }).toList(),
+              const SizedBox(height: 18),
+              _bigButton(_busy ? null : 'Buy ${_info[_type]!.title} gift card', _busy ? null : _create),
+            ],
+          ),
         ),
-        const SizedBox(height: 24),
-        _bigButton(_busy ? null : 'Create gift card', _busy ? null : _create),
       ],
     );
   }

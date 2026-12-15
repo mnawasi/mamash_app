@@ -399,6 +399,7 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     final saved = _savedPhone;
+    final kb = MediaQuery.of(context).viewInsets.bottom > 0;
     return Scaffold(
       backgroundColor: _bg,
       resizeToAvoidBottomInset: true,
@@ -416,6 +417,7 @@ class _LoginPageState extends State<LoginPage> {
               ),
             ),
           ),
+          if (!kb)
           Positioned(
             left: 0,
             right: 0,
@@ -486,6 +488,7 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ],
                   ),
+                  if (!kb) ...[
                   const SizedBox(height: 14),
                   Center(
                     child: Container(
@@ -512,6 +515,7 @@ class _LoginPageState extends State<LoginPage> {
                           : null,
                     ),
                   ),
+                  ],
                   const SizedBox(height: 12),
                   if (_savedName != null && _savedName!.isNotEmpty)
                     RichText(
@@ -561,7 +565,7 @@ class _LoginPageState extends State<LoginPage> {
                       child: Center(
                           child: CircularProgressIndicator(color: _green)),
                     ),
-                  if (saved != null) ...[
+                  if (saved != null && !kb) ...[
                     const SizedBox(height: 8),
                     Center(
                       child: Wrap(
@@ -586,6 +590,7 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ),
                   ],
+                  if (!kb) ...[
                   const SizedBox(height: 8),
                   Center(
                     child: GestureDetector(
@@ -605,6 +610,8 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ),
                   ),
+                  ],
+                  if (!kb) ...[
                   const SizedBox(height: 14),
                   Center(
                     child: GestureDetector(
@@ -636,6 +643,7 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ),
                   ),
+                  ],
                 ],
                  ),
                 ),
@@ -644,6 +652,7 @@ class _LoginPageState extends State<LoginPage> {
              );
             }),
           ),
+          if (!kb)
           Positioned(
             left: 0,
             right: 0,
