@@ -349,6 +349,7 @@ class _LoginPageState extends State<LoginPage> {
           children: [
             Positioned.fill(
               child: TextField(
+                key: const ValueKey('pin_field'),
                 controller: _pin,
                 focusNode: _pinFocus,
                 obscureText: true,
@@ -417,8 +418,7 @@ class _LoginPageState extends State<LoginPage> {
               ),
             ),
           ),
-          if (!kb)
-          Positioned(
+          kb ? const SizedBox.shrink() : Positioned(
             left: 0,
             right: 0,
             bottom: 0,
@@ -488,7 +488,11 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ],
                   ),
-                  if (!kb) ...[
+                  Offstage(
+                    offstage: kb,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
                   const SizedBox(height: 14),
                   Center(
                     child: Container(
@@ -515,7 +519,9 @@ class _LoginPageState extends State<LoginPage> {
                           : null,
                     ),
                   ),
-                  ],
+                      ],
+                    ),
+                  ),
                   const SizedBox(height: 12),
                   if (_savedName != null && _savedName!.isNotEmpty)
                     RichText(
@@ -565,7 +571,7 @@ class _LoginPageState extends State<LoginPage> {
                       child: Center(
                           child: CircularProgressIndicator(color: _green)),
                     ),
-                  if (saved != null && !kb) ...[
+                  if (saved != null) ...[
                     const SizedBox(height: 8),
                     Center(
                       child: Wrap(
@@ -590,7 +596,11 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ),
                   ],
-                  if (!kb) ...[
+                  Offstage(
+                    offstage: kb,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
                   const SizedBox(height: 8),
                   Center(
                     child: GestureDetector(
@@ -610,8 +620,14 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ),
                   ),
-                  ],
-                  if (!kb) ...[
+                      ],
+                    ),
+                  ),
+                  Offstage(
+                    offstage: kb,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
                   const SizedBox(height: 14),
                   Center(
                     child: GestureDetector(
@@ -643,7 +659,9 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ),
                   ),
-                  ],
+                      ],
+                    ),
+                  ),
                 ],
                  ),
                 ),
@@ -652,8 +670,7 @@ class _LoginPageState extends State<LoginPage> {
              );
             }),
           ),
-          if (!kb)
-          Positioned(
+          kb ? const SizedBox.shrink() : Positioned(
             left: 0,
             right: 0,
             bottom: 30,
