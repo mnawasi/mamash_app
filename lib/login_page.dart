@@ -427,14 +427,10 @@ class _LoginPageState extends State<LoginPage> {
           ),
           SafeArea(
             child: LayoutBuilder(builder: (context, box) {
-             return SizedBox(
-              height: box.maxHeight,
-              child: Padding(
-               padding: const EdgeInsets.fromLTRB(22, 8, 22, 64),
-               child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.topCenter,
-                child: SizedBox(
+             return SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(22, 8, 22, kb ? 24 : 130),
+              child: SizedBox(
                  width: box.maxWidth - 44,
                  child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -489,7 +485,7 @@ class _LoginPageState extends State<LoginPage> {
                     ],
                   ),
                   Offstage(
-                    offstage: kb,
+                    offstage: false,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -597,7 +593,7 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ],
                   Offstage(
-                    offstage: kb,
+                    offstage: false,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -624,7 +620,7 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ),
                   Offstage(
-                    offstage: kb,
+                    offstage: false,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -664,8 +660,6 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                 ],
                  ),
-                ),
-               ),
               ),
              );
             }),
