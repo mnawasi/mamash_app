@@ -342,65 +342,37 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Widget _pinField() {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () {
-        // Ask for focus AND force the keyboard up, so it also comes back
-        // after it was closed with the Back button.
-        _pinFocus.requestFocus();
-        SystemChannels.textInput.invokeMethod('TextInput.show');
-      },
-      child: SizedBox(
-        height: 64,
-        child: Stack(
-          alignment: Alignment.centerLeft,
-          children: [
-            Positioned.fill(
-              child: TextField(
-                key: const ValueKey('pin_field'),
-                controller: _pin,
-                focusNode: _pinFocus,
-                obscureText: true,
-                keyboardType: TextInputType.number,
-                maxLength: 6,
-                showCursor: false,
-                enableInteractiveSelection: false,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                style: const TextStyle(color: Colors.transparent, fontSize: 1),
-                decoration: const InputDecoration(
-                  border: InputBorder.none,
-                  counterText: '',
-                  filled: false,
-                  fillColor: Colors.transparent,
-                  contentPadding: EdgeInsets.zero,
-                ),
-                onChanged: (v) {
-                  setState(() {});
-                  if (v.length == 6) _login();
-                },
-              ),
-            ),
-            IgnorePointer(
-              child: Row(
-                children: [
-                  for (int i = 0; i < 6; i++)
-                    Container(
-                      margin: const EdgeInsets.only(right: 12),
-                      width: 16,
-                      height: 16,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: i < _pin.text.length
-                            ? Colors.white
-                            : Colors.transparent,
-                        border: Border.all(color: Colors.white70, width: 1.6),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
+    // A normal, visible PIN box (dots). Tapping it opens the number keyboard.
+    return SizedBox(
+      height: 64,
+      child: TextField(
+        key: const ValueKey('pin_field'),
+        controller: _pin,
+        focusNode: _pinFocus,
+        obscureText: true,
+        obscuringCharacter: '\u25CF',
+        keyboardType: TextInputType.number,
+        textInputAction: TextInputAction.done,
+        maxLength: 6,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        style: const TextStyle(
+            color: Colors.white, fontSize: 22, letterSpacing: 10),
+        decoration: const InputDecoration(
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          counterText: '',
+          hintText: '\u25CF\u25CF\u25CF\u25CF\u25CF\u25CF',
+          hintStyle:
+              TextStyle(color: Colors.white24, fontSize: 22, letterSpacing: 10),
+          filled: false,
+          fillColor: Colors.transparent,
+          contentPadding: EdgeInsets.zero,
         ),
+        onChanged: (v) {
+          setState(() {});
+          if (v.length == 6) _login();
+        },
       ),
     );
   }
