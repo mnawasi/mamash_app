@@ -198,12 +198,14 @@ class _LoginPageState extends State<LoginPage> {
       var phone = raw;
       String? photo;
       String? uname = cred.user?.displayName;
+      Map<String, dynamic> extra = {};
       try {
         final doc = await FirebaseFirestore.instance
             .collection('users')
             .doc(cred.user!.uid)
             .get();
         final d = doc.data();
+        extra = SupaBridge.fromFirestore(d);
         final p = (d?['phoneNumber'] ?? d?['phone']) as String?;
         if (p != null && p.trim().isNotEmpty) phone = p.trim();
         final ph = d?['photoBase64'];
@@ -219,7 +221,7 @@ class _LoginPageState extends State<LoginPage> {
       await rememberLogin(phone, email);
       await rememberPhoto(photo);
       await rememberName(uname);
-      await SupaBridge.ensureSignedIn(email: email, pin: pin, name: uname, phone: phone);
+      await SupaBridge.ensureSignedIn(email: email, pin: pin, name: uname, phone: phone, extra: extra);
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(
         context,

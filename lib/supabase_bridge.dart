@@ -30,10 +30,11 @@ class SupaBridge {
     required String pin,
     String? name,
     String? phone,
+    Map<String, dynamic>? extra,
   }) async {
     if (!ready) return false;
     try {
-      return await _run(email, pin, name, phone)
+      return await _run(email, pin, name, phone, extra)
           .timeout(const Duration(seconds: 12));
     } catch (e) {
       debugPrint('Supabase sign-in skipped: $e');
@@ -41,8 +42,29 @@ class SupaBridge {
     }
   }
 
-  static Future<bool> _run(
-      String email, String pin, String? name, String? phone) async {
+  /// Turns a Firebase user document into the matching Supabase profile columns.
+  static Map<String, dynamic> fromFirestore(Map<String, dynamic>? d) {
+    if (d == null) return {};
+    String? t(String k) {
+      final v = d[k];
+      return v is String && v.trim().isNotEmpty ? v.trim() : null;
+    }
+
+    return {
+      'country': t('country'),
+      'currency': t('currency'),
+      'gender': t('gender'),
+      'date_of_birth': t('dateOfBirth'),
+      'address': t('address'),
+      'account_number': t('accountNumber'),
+      'dollar_account_number': t('dollarAccountNumber'),
+      'invite_code': t('referralCode'),
+      'invited_by_code': t('invitedByCode'),
+    };
+  }
+
+  static Future<bool> _run(String email, String pin, String? name,
+      String? phone, Map<String, dynamic>? extra) async {
     final auth = client.auth;
     try {
       await auth.signInWithPassword(email: email, password: pin);
@@ -57,6 +79,10 @@ class SupaBridge {
       'email': email,
       if (name != null && name.trim().isNotEmpty) 'full_name': name.trim(),
       if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
+      if (extra != null)
+        for (final e in extra.entries)
+          if (e.value != null && e.value.toString().trim().isNotEmpty)
+            e.key: e.value,
     });
     return true;
   }

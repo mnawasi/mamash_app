@@ -129,7 +129,6 @@ class _SignupState extends State<SignupPage> {
       final cred = await FirebaseAuth.instance.createUserWithEmailAndPassword(email: email, password: _password.text);
       final user = cred.user!;
       await user.updateDisplayName(name);
-      await SupaBridge.ensureSignedIn(email: email, pin: _password.text, name: name, phone: fullPhone);
 
       // If the user typed the SMS code, link and verify the phone number now.
       final vid = _verificationId;
@@ -192,6 +191,22 @@ class _SignupState extends State<SignupPage> {
       }
       await rememberLogin(fullPhone, email);
       await rememberName(name);
+      await SupaBridge.ensureSignedIn(
+        email: email,
+        pin: _password.text,
+        name: name,
+        phone: fullPhone,
+        extra: {
+          'country': c.name,
+          'currency': c.currencyCode,
+          'gender': _gender,
+          'date_of_birth': _dobText(),
+          'account_number': account,
+          'dollar_account_number': dollarAccount,
+          'invite_code': myCode,
+          if (invitedBy != null) 'invited_by_code': invite,
+        },
+      );
       try {
         await user.sendEmailVerification();
       } catch (_) {}
