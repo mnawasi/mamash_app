@@ -1,3 +1,4 @@
+import 'package:mamash_app/mamash_db.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'giftcards/gift_cards_page.dart';
 import 'dart:convert';
@@ -32,20 +33,12 @@ class _ProfilePageState extends State<ProfilePage> {
     super.dispose();
   }
 
-  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _walletSub;
+  StreamSubscription<Map<String, dynamic>>? _walletSub;
 
   void _listenWallet() {
-    final u = FirebaseAuth.instance.currentUser;
-    if (u == null) return;
-    _walletSub = FirebaseFirestore.instance
-        .collection('users')
-        .doc(u.uid)
-        .collection('finance')
-        .doc('wallet')
-        .snapshots()
-        .listen((d) {
-      final m = d.data();
-      if (m == null || !mounted) return;
+    if (MamashDb.uid == null) return;
+    _walletSub = MamashDb.walletStream().listen((m) {
+      if (m.isEmpty || !mounted) return;
       double n(dynamic v) => v is num ? v.toDouble() : 0.0;
       setState(() {
         _naira = n(m['ngn']);

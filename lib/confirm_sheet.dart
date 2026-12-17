@@ -1,5 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:mamash_app/mamash_db.dart';
 import 'package:flutter/material.dart';
 import 'country_config.dart';
 
@@ -80,15 +79,9 @@ class _ConfirmSheetState extends State<_ConfirmSheet> {
   Future<void> _loadBalance() async {
     String text = '-';
     try {
-      final u = FirebaseAuth.instance.currentUser;
-      if (u != null) {
-        final doc = await FirebaseFirestore.instance
-            .collection('users')
-            .doc(u.uid)
-            .collection('finance')
-            .doc('wallet')
-            .get();
-        final v = doc.data()?['ngn'];
+      if (MamashDb.uid != null) {
+        final wallet = await MamashDb.getWallet();
+        final v = wallet['ngn'];
         final n = v is num ? v.toDouble() : 0.0;
         text = '${CountryConfig.current.symbol}${_money(n)}';
       }

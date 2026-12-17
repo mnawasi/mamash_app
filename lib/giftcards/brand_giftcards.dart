@@ -1,6 +1,7 @@
+import 'package:mamash_app/mamash_db.dart';
+import 'package:mamash_app/app_auth.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:math';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../country_config.dart';
 
@@ -72,8 +73,9 @@ Future<_Quote> _loadQuote(_Brand b) async {
   var sell = b.sellPct;
   var buy = b.buyPct;
   try {
-    final d = await FirebaseFirestore.instance.collection('giftcardRates').doc(b.id).get();
-    final m = d.data();
+    final row = await Supabase.instance.client.from('giftcard_rates').select().eq('id', b.id).maybeSingle();
+    final raw = row?['data'];
+    final Map<String, dynamic>? m = raw is Map ? Map<String, dynamic>.from(raw) : null;
     if (m != null) {
       final s = m['sellPct'];
       final bu = m['buyPct'];
@@ -98,8 +100,8 @@ Color _statusColor(String s) {
 }
 
 String _when(dynamic ts) {
-  if (ts is! Timestamp) return 'Just now';
-  final d = ts.toDate().toLocal();
+  if (ts is! DateTime) return 'Just now';
+  final d = ts.toLocal();
   const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   String two(int n) => n.toString().padLeft(2, '0');
   return '${d.day} ${m[d.month - 1]} ${d.year}, ${two(d.hour)}:${two(d.minute)}';
@@ -331,7 +333,7 @@ class _BrandTradePageState extends State<BrandTradePage> {
   }
 
   Future<void> _submit() async {
-    final u = FirebaseAuth.instance.currentUser;
+    final u = AppAuth.currentUser;
     if (u == null) return _msg('Please log in again');
     final q = _quote;
     final face = _face;
@@ -350,7 +352,7 @@ class _BrandTradePageState extends State<BrandTradePage> {
 
     setState(() => _busy = true);
     try {
-      await FirebaseFirestore.instance.collection('users').doc(u.uid).collection('giftCardOrders').doc(ref).set({
+      await MamashDb.docs('giftCardOrders').set(ref, {
         'reference': ref,
         'type': widget.sell ? 'sell' : 'buy',
         'brandId': _b.id,
@@ -364,7 +366,6 @@ class _BrandTradePageState extends State<BrandTradePage> {
         if (widget.sell) 'cardCode': code,
         'note': _note.text.trim(),
         'status': 'pending',
-        'createdAt': FieldValue.serverTimestamp(),
       });
       if (!mounted) return;
       await showDialog<void>(
@@ -522,7 +523,7 @@ class BrandOrdersPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = AppAuth.currentUser?.uid;
     return Scaffold(
       backgroundColor: _bg,
       appBar: AppBar(
@@ -533,26 +534,20 @@ class BrandOrdersPage extends StatelessWidget {
       ),
       body: uid == null
           ? const Center(child: Text('Please log in.', style: TextStyle(color: Colors.white70)))
-          : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: FirebaseFirestore.instance.collection('users').doc(uid).collection('giftCardOrders').snapshots(),
+          : StreamBuilder<List<Map<String, dynamic>>>(
+              stream: MamashDb.docs('giftCardOrders').stream(),
               builder: (context, snap) {
                 if (snap.hasError) {
                   return const Center(child: Text('Could not load orders.', style: TextStyle(color: Colors.white70)));
                 }
                 if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: _green));
-                final docs = snap.data!.docs.toList()
-                  ..sort((a, b) {
-                    final x = a.data()['createdAt'];
-                    final y = b.data()['createdAt'];
-                    if (x is Timestamp && y is Timestamp) return y.compareTo(x);
-                    return 0;
-                  });
+                final docs = snap.data!;
                 if (docs.isEmpty) {
                   return const Center(child: Text('No orders yet', style: TextStyle(color: _muted, fontSize: 16)));
                 }
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-                  children: docs.map((d) => _tile(context, d.data())).toList(),
+                  children: docs.map((d) => _tile(context, d)).toList(),
                 );
               },
             ),

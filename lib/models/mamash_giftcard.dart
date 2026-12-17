@@ -1,5 +1,4 @@
 import 'dart:math';
-import 'package:cloud_firestore/cloud_firestore.dart';
 
 enum GiftcardType { favi, mama, lucky }
 
@@ -30,7 +29,7 @@ class MamashGiftcard {
   }
 
   factory MamashGiftcard.fromMap(String id, Map<String, dynamic> m) {
-    final created = m['createdAt'];
+    final created = m['createdAt'] ?? m['created_at'];
     return MamashGiftcard(
       id: id,
       code: (m['code'] ?? '') as String,
@@ -39,8 +38,12 @@ class MamashGiftcard {
         (t) => t.name == m['type'],
         orElse: () => GiftcardType.favi,
       ),
-      isRedeemed: m['isRedeemed'] == true,
-      createdAt: created is Timestamp ? created.toDate() : DateTime.now(),
+      isRedeemed: m['isRedeemed'] == true || m['is_redeemed'] == true,
+      createdAt: created is DateTime
+          ? created
+          : (created is String
+              ? (DateTime.tryParse(created)?.toLocal() ?? DateTime.now())
+              : DateTime.now()),
     );
   }
 
@@ -49,7 +52,7 @@ class MamashGiftcard {
         'amount': amountNaira,
         'type': type.name,
         'isRedeemed': isRedeemed,
-        'createdAt': Timestamp.fromDate(createdAt),
+        'createdAt': createdAt.toUtc().toIso8601String(),
       };
 
   MamashGiftcard copyWith({bool? isRedeemed}) => MamashGiftcard(

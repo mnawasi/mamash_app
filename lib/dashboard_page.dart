@@ -1,3 +1,5 @@
+import 'package:mamash_app/mamash_db.dart';
+import 'package:mamash_app/app_auth.dart';
 import 'dart:convert';
 import 'package:mamash_app/search_page.dart';
 import 'package:mamash_app/withdraw_page.dart';
@@ -7,8 +9,6 @@ import 'package:mamash_app/convert_page.dart';
 import 'package:mamash_app/main_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'send_money_page.dart';
 import 'receive_money_page.dart';
 import 'add_money_page.dart';
@@ -69,18 +69,17 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Future<void> _loadAccountNumbers() async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = AppAuth.currentUser?.uid;
     if (uid == null) return;
-    final doc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
-    if (doc.exists && mounted) {
+    final dd = await MamashDb.getUser();
+    if (dd.isNotEmpty && mounted) {
       setState(() {
-        _accountNumber = doc.data()?['accountNumber'] ?? '';
-        _dollarAccountNumber = doc.data()?['dollarAccountNumber'] ?? '';
-        _country = CountryConfig.fromName(doc.data()?['country'] as String?);
-        _firstName = _pickFirstName(doc.data());
-          _photo = _photoFrom(doc.data());
-        final dd = doc.data();
-        _verified = dd?['verified'] == true || dd?['isVerified'] == true || dd?['kycVerified'] == true;
+        _accountNumber = dd['accountNumber'] ?? '';
+        _dollarAccountNumber = dd['dollarAccountNumber'] ?? '';
+        _country = CountryConfig.fromName(dd['country'] as String?);
+        _firstName = _pickFirstName(dd);
+        _photo = _photoFrom(dd);
+        _verified = dd['verified'] == true || dd['isVerified'] == true || dd['kycVerified'] == true;
       });
     }
   }
@@ -96,7 +95,7 @@ class _DashboardPageState extends State<DashboardPage> {
         }
       }
     }
-    if (full.isEmpty) full = FirebaseAuth.instance.currentUser?.displayName?.trim() ?? '';
+    if (full.isEmpty) full = AppAuth.currentUser?.displayName?.trim() ?? '';
     if (full.isEmpty) return '';
     final first = full.split(RegExp(r'\s+')).first;
     return first[0].toUpperCase() + first.substring(1);
@@ -104,19 +103,18 @@ class _DashboardPageState extends State<DashboardPage> {
 
   String get _displayName {
     if (_firstName.isNotEmpty) return _firstName;
-    final n = FirebaseAuth.instance.currentUser?.displayName?.trim() ?? '';
+    final n = AppAuth.currentUser?.displayName?.trim() ?? '';
     if (n.isNotEmpty) return n.split(RegExp(r'\s+')).first;
-    final e = FirebaseAuth.instance.currentUser?.email ?? '';
+    final e = AppAuth.currentUser?.email ?? '';
     if (e.contains('@')) return e.split('@').first;
     return 'there';
   }
 
   Future<void> _checkCountry() async {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = AppAuth.currentUser;
     if (user == null || !mounted) return;
     try {
-      final doc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
-      final c = doc.data()?['country'];
+      final c = (await MamashDb.getUser())['country'];
       if (c is String && c.isNotEmpty) return;
     } catch (e) {
       debugPrint('Country check failed: $e');
@@ -156,10 +154,10 @@ class _DashboardPageState extends State<DashboardPage> {
     );
     if (picked == null || !mounted) return;
     try {
-      await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+      await MamashDb.mergeUser({
         'country': picked.name,
         'currency': picked.currencyCode,
-      }, SetOptions(merge: true));
+      });
       if (!mounted) return;
       setState(() => _country = picked);
     } catch (e) {
@@ -169,30 +167,47 @@ class _DashboardPageState extends State<DashboardPage> {
     }
   }
 
-  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _walletSub;
+  StreamSubscription<Map<String, dynamic>>? _walletSub;
+  StreamSubscription<Map<String, dynamic>>? _userSub;
+  Map<String, dynamic> _walletData = {};
 
   void _listenWallets() {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return;
-    _walletSub = FirebaseFirestore.instance.collection('users').doc(uid).snapshots().listen((doc) {
-      if (!mounted) return;
-      final data = doc.data();
-      final c = CountryConfig.fromName(data?['country'] as String?);
-      final w = data?['wallets'];
-      double read(String code) => (w is Map && w[code] is num) ? (w[code] as num).toDouble() : 0;
+    if (AppAuth.currentUser == null) return;
+    _userSub = MamashDb.userStream().listen((data) {
+      if (!mounted || data.isEmpty) return;
+      final c = CountryConfig.fromName(data['country'] as String?);
       setState(() {
         _country = c;
         _firstName = _pickFirstName(data);
         _photo = _photoFrom(data);
-        _nairaBalance = read(c.currencyCode);
-        _dollarBalance = read(CountryConfig.secondaryFor(c).currencyCode);
+        _applyBalances();
       });
     }, onError: (_) {});
+    _walletSub = MamashDb.walletStream().listen((w) {
+      if (!mounted) return;
+      setState(() {
+        _walletData = w;
+        _applyBalances();
+      });
+    }, onError: (_) {});
+  }
+
+  double _readBalance(String code) {
+    if (code == 'NGN') return (_walletData['ngn'] as num?)?.toDouble() ?? 0;
+    if (code == 'USD') return (_walletData['usd'] as num?)?.toDouble() ?? 0;
+    final v = _walletData[code];
+    return v is num ? v.toDouble() : 0;
+  }
+
+  void _applyBalances() {
+    _nairaBalance = _readBalance(_country.currencyCode);
+    _dollarBalance = _readBalance(CountryConfig.secondaryFor(_country).currencyCode);
   }
 
   @override
   void dispose() {
     _walletSub?.cancel();
+    _userSub?.cancel();
     super.dispose();
   }
 

@@ -1,7 +1,8 @@
+import 'package:mamash_app/mamash_db.dart';
+import 'package:mamash_app/app_auth.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/mamash_giftcard.dart';
 import 'giftcard_service.dart';
@@ -336,17 +337,13 @@ class _GiftCardsPageState extends State<GiftCardsPage> {
 
   Future<String> _senderName() async {
     if (_senderNameCache != null) return _senderNameCache!;
-    final user = FirebaseAuth.instance.currentUser;
+    final user = AppAuth.currentUser;
     var name = user?.displayName ?? '';
     if (user != null) {
       try {
-        final doc = await FirebaseFirestore.instance
-            .collection('users')
-            .doc(user.uid)
-            .get();
-        final d = doc.data();
+        final d = await MamashDb.getUser();
         for (final k in ['fullName', 'name', 'displayName']) {
-          final v = d?[k];
+          final v = d[k];
           if (v is String && v.trim().isNotEmpty) {
             name = v.trim();
             break;
@@ -697,10 +694,10 @@ class _GiftCardsPageState extends State<GiftCardsPage> {
   }
 
   Widget _myCards() {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = AppAuth.currentUser?.uid;
     if (uid == null) return const Text('Please log in.', style: TextStyle(color: Colors.white70));
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance.collection('giftcards').where('senderId', isEqualTo: uid).snapshots(),
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: Supabase.instance.client.from('giftcards').stream(primaryKey: ['code']).eq('sender_id', uid),
       builder: (context, snap) {
         if (snap.hasError) {
           return const Text('Could not load your cards.', style: TextStyle(color: Colors.white70));
@@ -711,7 +708,7 @@ class _GiftCardsPageState extends State<GiftCardsPage> {
             child: Center(child: CircularProgressIndicator(color: _green)),
           );
         }
-        final cards = snap.data!.docs.map((d) => MamashGiftcard.fromMap(d.id, d.data())).toList()
+        final cards = snap.data!.map((d) => MamashGiftcard.fromMap('${d['code']}', d)).toList()
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
         if (cards.isEmpty) {
           return Container(

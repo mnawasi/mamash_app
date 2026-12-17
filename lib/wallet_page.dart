@@ -1,7 +1,6 @@
+import 'package:mamash_app/mamash_db.dart';
 import 'package:mamash_app/withdraw_page.dart';
 import 'dart:async';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'country_config.dart';
 import 'search_page.dart';
@@ -31,20 +30,12 @@ class _WalletPageState extends State<WalletPage> {
     _listenWallet();
   }
 
-  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _walletSub;
+  StreamSubscription<Map<String, dynamic>>? _walletSub;
 
   void _listenWallet() {
-    final u = FirebaseAuth.instance.currentUser;
-    if (u == null) return;
-    _walletSub = FirebaseFirestore.instance
-        .collection('users')
-        .doc(u.uid)
-        .collection('finance')
-        .doc('wallet')
-        .snapshots()
-        .listen((d) {
-      final m = d.data();
-      if (m == null || !mounted) return;
+    if (MamashDb.uid == null) return;
+    _walletSub = MamashDb.walletStream().listen((m) {
+      if (m.isEmpty || !mounted) return;
       double n(dynamic v) => v is num ? v.toDouble() : 0.0;
       setState(() {
         _ngn = n(m['ngn']);

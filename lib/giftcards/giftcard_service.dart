@@ -1,4 +1,4 @@
-import 'package:cloud_functions/cloud_functions.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class GiftcardException implements Exception {
   final String message;
@@ -7,15 +7,17 @@ class GiftcardException implements Exception {
   String toString() => message;
 }
 
+/// Buying and redeeming Mamash gift cards. The work is done by database
+/// functions in Supabase, so the balance can never be changed from the phone.
 class GiftcardService {
-  final FirebaseFunctions _functions = FirebaseFunctions.instance;
+  SupabaseClient get _c => Supabase.instance.client;
 
   Future<Map<String, dynamic>> buy({required int amount, required String type}) async {
     try {
-      final res = await _functions.httpsCallable('createGiftcard').call({'amount': amount, 'type': type});
-      return Map<String, dynamic>.from(res.data as Map);
-    } on FirebaseFunctionsException catch (e) {
-      throw GiftcardException(e.message ?? 'Something went wrong. Please try again.');
+      final res = await _c.rpc('create_giftcard', params: {'p_amount': amount, 'p_type': type});
+      return Map<String, dynamic>.from(res as Map);
+    } on PostgrestException catch (e) {
+      throw GiftcardException(e.message);
     } catch (_) {
       throw GiftcardException('Could not reach the server. Check your connection.');
     }
@@ -23,10 +25,10 @@ class GiftcardService {
 
   Future<Map<String, dynamic>> redeem(String code) async {
     try {
-      final res = await _functions.httpsCallable('redeemGiftcard').call({'code': code});
-      return Map<String, dynamic>.from(res.data as Map);
-    } on FirebaseFunctionsException catch (e) {
-      throw GiftcardException(e.message ?? 'Something went wrong. Please try again.');
+      final res = await _c.rpc('redeem_giftcard', params: {'p_code': code});
+      return Map<String, dynamic>.from(res as Map);
+    } on PostgrestException catch (e) {
+      throw GiftcardException(e.message);
     } catch (_) {
       throw GiftcardException('Could not reach the server. Check your connection.');
     }
