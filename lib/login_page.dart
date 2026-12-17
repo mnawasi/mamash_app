@@ -343,7 +343,13 @@ class _LoginPageState extends State<LoginPage> {
 
   Widget _pinField() {
     return GestureDetector(
-      onTap: () => _pinFocus.requestFocus(),
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        // Ask for focus AND force the keyboard up, so it also comes back
+        // after it was closed with the Back button.
+        _pinFocus.requestFocus();
+        SystemChannels.textInput.invokeMethod('TextInput.show');
+      },
       child: SizedBox(
         height: 64,
         child: Stack(
