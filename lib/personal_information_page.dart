@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'country_config.dart';
+import 'supabase_bridge.dart';
 
 class PersonalInformationPage extends StatefulWidget {
   const PersonalInformationPage({super.key});
@@ -167,6 +168,13 @@ class _PersonalInformationPageState extends State<PersonalInformationPage> {
         if (_dob.isNotEmpty && !_dobLocked) 'dateOfBirth': _dob,
         if (full != null) ...{'phone': full, 'phoneNumber': full},
       }, SetOptions(merge: true));
+      await SupaBridge.updateProfile({
+        'full_name': name,
+        if (_gender.isNotEmpty) 'gender': _gender,
+        'address': _address.text.trim(),
+        if (_dob.isNotEmpty && !_dobLocked) 'date_of_birth': _dob,
+        if (full != null) 'phone': full,
+      });
       try {
         await user.updateDisplayName(name);
       } catch (_) {}

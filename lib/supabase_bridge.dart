@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:cloud_firestore/cloud_firestore.dart' show Timestamp;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 // Supabase project. The publishable key is safe inside the app: what it can
@@ -50,7 +51,12 @@ class SupaBridge {
       return v is String && v.trim().isNotEmpty ? v.trim() : null;
     }
 
+    // Keep the real sign-up date and time from the old account.
+    final ts = d['createdAt'];
+    final created =
+        ts is Timestamp ? ts.toDate().toUtc().toIso8601String() : null;
     return {
+      'created_at': created,
       'country': t('country'),
       'currency': t('currency'),
       'gender': t('gender'),
@@ -85,6 +91,23 @@ class SupaBridge {
             e.key: e.value,
     });
     return true;
+  }
+
+  /// Updates fields on my own profile row (best-effort, never throws).
+  static Future<void> updateProfile(Map<String, dynamic> values) async {
+    if (!ready) return;
+    try {
+      final u = client.auth.currentUser;
+      if (u == null) return;
+      final clean = {
+        for (final e in values.entries)
+          if (e.value != null) e.key: e.value
+      };
+      if (clean.isEmpty) return;
+      await client.from('profiles').update(clean).eq('id', u.id);
+    } catch (e) {
+      debugPrint('Supabase profile update skipped: $e');
+    }
   }
 
   static Future<void> signOut() async {
