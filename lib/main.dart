@@ -6,6 +6,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 import 'splash_page.dart';
 import 'app_lock_wrapper.dart';
+import 'supabase_bridge.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,6 +27,8 @@ Future<void> main() async {
       firebaseInitialized = false;
     }
   }
+
+  await SupaBridge.init();
 
   runApp(MamashApp(firebaseInitialized: firebaseInitialized));
 }

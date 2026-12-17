@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:mamash_app/main_shell.dart';
 import 'package:mamash_app/country_config.dart';
+import 'supabase_bridge.dart';
 
 class SignupPage extends StatefulWidget {
   const SignupPage({super.key});
@@ -128,6 +129,7 @@ class _SignupState extends State<SignupPage> {
       final cred = await FirebaseAuth.instance.createUserWithEmailAndPassword(email: email, password: _password.text);
       final user = cred.user!;
       await user.updateDisplayName(name);
+      await SupaBridge.ensureSignedIn(email: email, pin: _password.text, name: name, phone: fullPhone);
 
       // If the user typed the SMS code, link and verify the phone number now.
       final vid = _verificationId;

@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mamash_app/country_config.dart';
+import 'supabase_bridge.dart';
 import 'package:mamash_app/main_shell.dart';
 import 'package:mamash_app/signup_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -218,6 +219,7 @@ class _LoginPageState extends State<LoginPage> {
       await rememberLogin(phone, email);
       await rememberPhoto(photo);
       await rememberName(uname);
+      await SupaBridge.ensureSignedIn(email: email, pin: pin, name: uname, phone: phone);
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(
         context,
