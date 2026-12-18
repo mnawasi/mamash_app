@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'country_config.dart';
 
 class TvSubscriptionPage extends StatefulWidget {
   const TvSubscriptionPage({super.key});
@@ -33,6 +34,12 @@ class _TvSubscriptionPageState extends State<TvSubscriptionPage> {
     {'name': 'Compact', 'price': '₦19,000', 'duration': '1 Month'},
     {'name': 'Compact Plus', 'price': '₦30,000', 'duration': '1 Month'},
   ];
+
+  // Plan prices are stored in naira and shown in the user's own currency.
+  String _priceLabel(String ngnText) {
+    final n = int.tryParse(ngnText.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+    return CountryConfig.current.label(n);
+  }
 
   void _resolveCustomer() {
     setState(() => _isResolving = true);
@@ -305,7 +312,7 @@ class _TvSubscriptionPageState extends State<TvSubscriptionPage> {
                 ],
               ),
             ),
-            Text(plan['price']!, style: TextStyle(color: selected ? _accentGreen : Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
+            Text(_priceLabel(plan['price']!), style: TextStyle(color: selected ? _accentGreen : Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
             if (selected) ...[
               const SizedBox(width: 10),
               const Icon(Icons.check_circle, color: _accentGreen, size: 18),
