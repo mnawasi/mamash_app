@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'confirm_sheet.dart';
+import 'country_config.dart';
+import 'send_common.dart' show loadUserCountry;
 import 'transaction_history_page.dart';
 import 'package:flutter/services.dart';
 
@@ -19,8 +21,6 @@ class _Dest {
   final String symbol;
   final double perUsd; // SAMPLE: units of this currency per 1 US dollar
   const _Dest(this.name, this.flag, this.currency, this.symbol, this.perUsd);
-
-  double get ngnPerUnit => _kNgnPerUsd / perUsd;
 }
 
 class _InternationalTransferPageState extends State<InternationalTransferPage> {
@@ -30,10 +30,9 @@ class _InternationalTransferPageState extends State<InternationalTransferPage> {
   static const Color _green = Color(0xFF1FE5A0);
   static const Color _line = Color(0xFF1C2E33);
 
-  static const _nigeriaFlag = '\u{1F1F3}\u{1F1EC}';
-
   // Sample indicative rates. Replace with a live rate source before launch.
   static const _dests = [
+    _Dest('Nigeria', '\u{1F1F3}\u{1F1EC}', 'NGN', '\u20a6', _kNgnPerUsd),
     _Dest('Ghana', '\u{1F1EC}\u{1F1ED}', 'GHS', 'GH\u20b5', 12),
     _Dest('Kenya', '\u{1F1F0}\u{1F1EA}', 'KES', 'KSh', 129),
     _Dest('South Africa', '\u{1F1FF}\u{1F1E6}', 'ZAR', 'R', 18),
@@ -66,14 +65,37 @@ class _InternationalTransferPageState extends State<InternationalTransferPage> {
     _Dest('Australia', '\u{1F1E6}\u{1F1FA}', 'AUD', 'A\$', 1.5),
   ];
 
-  _Dest _dest = _dests.first;
+  CountryConfig _from = CountryConfig.all.first;
+  List<_Dest> get _avail => _dests.where((d) => d.currency != _from.currencyCode).toList();
+  late _Dest _dest = _avail.first;
+
+  double get _fromPerUsd {
+    for (final d in _dests) {
+      if (d.currency == _from.currencyCode) return d.perUsd;
+    }
+    return 1;
+  }
+
+  double get _unitsPerDest => _fromPerUsd / _dest.perUsd;
+
+  @override
+  void initState() {
+    super.initState();
+    loadUserCountry().then((c) {
+      if (!mounted) return;
+      setState(() {
+        _from = c;
+        _dest = _avail.first;
+      });
+    });
+  }
   final _name = TextEditingController();
   final _account = TextEditingController();
   final _bank = TextEditingController();
   final _amount = TextEditingController();
 
   double get _sendAmount => double.tryParse(_amount.text.trim()) ?? 0;
-  double get _receiveAmount => _sendAmount / _dest.ngnPerUnit;
+  double get _receiveAmount => _sendAmount / _unitsPerDest;
 
   @override
   void dispose() {
@@ -106,7 +128,7 @@ class _InternationalTransferPageState extends State<InternationalTransferPage> {
       isScrollControlled: true,
       backgroundColor: _panel,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-      builder: (_) => _DestPicker(dests: _dests),
+      builder: (_) => _DestPicker(dests: _avail),
     );
     if (d != null) setState(() => _dest = d);
   }
@@ -118,7 +140,7 @@ class _InternationalTransferPageState extends State<InternationalTransferPage> {
         backgroundColor: _panel,
         title: const Text('Indicative rate', style: TextStyle(color: Colors.white)),
         content: Text(
-          '1 ${_dest.currency} \u2248 \u20a6${_money(_dest.ngnPerUnit)}\n\nThis is an estimate. The final rate is shown before you confirm.',
+          '1 ${_dest.currency} \u2248 ${_from.symbol}${_money(_unitsPerDest)}\n\nThis is an estimate. The final rate is shown before you confirm.',
           style: const TextStyle(color: Colors.white70, height: 1.5),
         ),
         actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK', style: TextStyle(color: _green)))],
@@ -135,7 +157,7 @@ class _InternationalTransferPageState extends State<InternationalTransferPage> {
     final ok = await showConfirmSheet(
       context,
       title: 'Confirm transfer',
-      amount: '\u20a6${_money(_sendAmount)}',
+      amount: '${_from.symbol}${_money(_sendAmount)}',
       subtitle: 'to ${_name.text.trim()}',
       icon: Icons.public,
       rows: [
@@ -314,14 +336,14 @@ class _InternationalTransferPageState extends State<InternationalTransferPage> {
               const Text('Fast, secure cross-border transfers',
                   style: TextStyle(color: Color(0xFFC6D6D4), fontSize: 14)),
               const SizedBox(height: 16),
-              Text('Supported countries  \u2022  ${_dests.length + 1}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+              Text('Supported countries  \u2022  ${_avail.length + 1}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
               const SizedBox(height: 8),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    _countryChip(_nigeriaFlag, 'Nigeria', null),
-                    ..._dests.take(5).map((d) => _countryChip(d.flag, _short(d.name), d)),
+                    _countryChip(_from.flag, _from.name, null),
+                    ..._avail.take(5).map((d) => _countryChip(d.flag, _short(d.name), d)),
                     _moreChip(),
                   ],
                 ),
@@ -336,7 +358,7 @@ class _InternationalTransferPageState extends State<InternationalTransferPage> {
   String _short(String n) => n == 'United States' ? 'USA' : (n == 'United Kingdom' ? 'UK' : n);
 
   Widget _moreChip() {
-    final more = _dests.length - 5;
+    final more = _avail.length - 5;
     return GestureDetector(
       onTap: _pickDest,
       child: Container(
@@ -358,7 +380,7 @@ class _InternationalTransferPageState extends State<InternationalTransferPage> {
         if (d != null) {
           setState(() => _dest = d);
         } else {
-          _msg('Nigeria is where you send from');
+          _msg('${_from.name} is where you send from');
         }
       },
       child: Container(
@@ -556,7 +578,7 @@ class _InternationalTransferPageState extends State<InternationalTransferPage> {
         children: [
           Row(
             children: [
-              Text(_nigeriaFlag, style: const TextStyle(fontSize: 20)),
+              Text(_from.flag, style: const TextStyle(fontSize: 20)),
               const SizedBox(width: 6),
               const Flexible(
                 child: Text('You send', overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white, fontSize: 13)),
@@ -564,15 +586,15 @@ class _InternationalTransferPageState extends State<InternationalTransferPage> {
             ],
           ),
           const SizedBox(height: 6),
-          const Row(
+          Row(
             children: [
-              Text('NGN', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
-              Icon(Icons.keyboard_arrow_down, color: Colors.white70, size: 18),
+              Text(_from.currencyCode, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
+              const Icon(Icons.keyboard_arrow_down, color: Colors.white70, size: 18),
             ],
           ),
           Row(
             children: [
-              const Text('\u20a6', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
+              Text(_from.symbol, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
               const SizedBox(width: 2),
               Expanded(
                 child: TextField(

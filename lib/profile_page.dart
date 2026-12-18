@@ -40,9 +40,11 @@ class _ProfilePageState extends State<ProfilePage> {
     _walletSub = MamashDb.walletStream().listen((m) {
       if (m.isEmpty || !mounted) return;
       double n(dynamic v) => v is num ? v.toDouble() : 0.0;
+      double bal(String code) =>
+          code == 'NGN' ? n(m['ngn']) : (code == 'USD' ? n(m['usd']) : n(m[code]));
       setState(() {
-        _naira = n(m['ngn']);
-        _dollar = n(m['usd']);
+        _naira = bal(CountryConfig.current.currencyCode);
+        _dollar = bal(CountryConfig.secondaryFor(CountryConfig.current).currencyCode);
       });
     }, onError: (_) {});
   }
@@ -484,8 +486,10 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Widget _walletCard() {
-    final naira = _hidden ? '\u20a6 ****' : '\u20a6 ${_naira.toStringAsFixed(2)}';
-    final dollar = _hidden ? '\$ ****' : '\$ ${_dollar.toStringAsFixed(2)}';
+    final sy1 = CountryConfig.current.symbol;
+    final sy2 = CountryConfig.secondaryFor(CountryConfig.current).symbol;
+    final naira = _hidden ? '$sy1 ****' : '$sy1 ${_naira.toStringAsFixed(2)}';
+    final dollar = _hidden ? '$sy2 ****' : '$sy2 ${_dollar.toStringAsFixed(2)}';
     return GestureDetector(
       onTap: () => _goTo(const WalletPage()),
       child: Container(

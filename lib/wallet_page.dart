@@ -38,9 +38,11 @@ class _WalletPageState extends State<WalletPage> {
     _walletSub = MamashDb.walletStream().listen((m) {
       if (m.isEmpty || !mounted) return;
       double n(dynamic v) => v is num ? v.toDouble() : 0.0;
+      double bal(String code) =>
+          code == 'NGN' ? n(m['ngn']) : (code == 'USD' ? n(m['usd']) : n(m[code]));
       setState(() {
-        _ngn = n(m['ngn']);
-        _usd = n(m['usd']);
+        _ngn = bal(CountryConfig.current.currencyCode);
+        _usd = bal(CountryConfig.secondaryFor(CountryConfig.current).currencyCode);
         _locked = n(m['locked']);
         _inTransit = n(m['inTransit']);
       });
@@ -839,10 +841,10 @@ class _WalletPageState extends State<WalletPage> {
                   bottom: 2,
                   child: CircleAvatar(radius: 13, backgroundColor: Color(0xFFFFB02E), child: Text('\$', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15))),
                 ),
-                const Positioned(
+                Positioned(
                   right: 0,
                   bottom: 6,
-                  child: CircleAvatar(radius: 13, backgroundColor: Color(0xFFFFB02E), child: Text('\u20a6', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15))),
+                  child: CircleAvatar(radius: 13, backgroundColor: const Color(0xFFFFB02E), child: Text(CountryConfig.current.symbol.replaceAll(RegExp(r'[A-Za-z]'), ''), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15))),
                 ),
               ],
             ),

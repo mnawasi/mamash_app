@@ -5,6 +5,8 @@ import 'package:mamash_app/search_page.dart';
 import 'package:mamash_app/withdraw_page.dart';
 import 'dart:async';
 import 'package:mamash_app/country_config.dart';
+import 'package:mamash_app/transaction_history_page.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 import 'package:mamash_app/convert_page.dart';
 import 'package:mamash_app/main_shell.dart';
 import 'package:flutter/material.dart';
@@ -261,6 +263,8 @@ class _DashboardPageState extends State<DashboardPage> {
                 _flightBanner(),
                 const SizedBox(height: 10),
                 _earnBanner(),
+                const SizedBox(height: 12),
+                _recentTx(),
               ],
             ),
           ),
@@ -393,9 +397,9 @@ class _DashboardPageState extends State<DashboardPage> {
 
   // ---------- Balance card ----------
   Widget _balanceCard() {
-    final naira = _balanceHidden ? '${_country.symbol} ****' : '${_country.symbol}${_nairaBalance.toStringAsFixed(2)}';
+    final naira = _balanceHidden ? '${_country.symbol} ****' : '${_country.symbol}${_commas(_nairaBalance)}';
     final second = CountryConfig.secondaryFor(_country);
-    final dollar = _balanceHidden ? '${second.symbol} ****' : '${second.symbol}${_dollarBalance.toStringAsFixed(2)}';
+    final dollar = _balanceHidden ? '${second.symbol} ****' : '${second.symbol}${_commas(_dollarBalance)}';
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -786,6 +790,114 @@ class _DashboardPageState extends State<DashboardPage> {
           _greenButton('Book Now \u2192', () => _goTo(const FlightPayPage())),
         ],
       ),
+    );
+  }
+
+  String _commas(num v) {
+    final parts = v.toStringAsFixed(2).split('.');
+    final s = parts[0];
+    final b = StringBuffer();
+    for (int i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+      b.write(s[i]);
+    }
+    return '$b.${parts[1]}';
+  }
+
+  String _txSym(String? c) {
+    final code = (c ?? _country.currencyCode).toUpperCase();
+    for (final k in CountryConfig.all) {
+      if (k.currencyCode == code) return k.symbol;
+    }
+    return code == 'EUR' ? '\u20ac' : '$code ';
+  }
+
+  Future<List<Map<String, dynamic>>> _loadTx() async {
+    final uid = Supabase.instance.client.auth.currentUser?.id;
+    if (uid == null) return [];
+    final r = await Supabase.instance.client
+        .from('transactions')
+        .select()
+        .eq('user_id', uid)
+        .order('created_at', ascending: false)
+        .limit(5);
+    return List<Map<String, dynamic>>.from(r);
+  }
+
+  Widget _recentTx() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _loadTx(),
+      builder: (context, snap) {
+        final rows = snap.data ?? const <Map<String, dynamic>>[];
+        return Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: _panel,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: _green.withValues(alpha: 0.35)),
+          ),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text('Recent Transactions',
+                        style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+                  ),
+                  GestureDetector(
+                    onTap: () => _goTo(const TransactionHistoryPage()),
+                    child: const Row(
+                      children: [
+                        Text('See all', style: TextStyle(color: _green, fontSize: 13, fontWeight: FontWeight.w600)),
+                        Icon(Icons.chevron_right, color: _green, size: 18),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              if (rows.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 14),
+                  child: Text('No transactions yet', style: TextStyle(color: Colors.white54, fontSize: 13)),
+                ),
+              for (final r in rows)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  child: Row(
+                    children: [
+                      Icon(r['type'] == 'credit' ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded,
+                          color: r['type'] == 'credit' ? _green : Colors.redAccent, size: 20),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('${r['title'] ?? ''}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
+                            Text('${r['subtitle'] ?? ''}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Colors.white54, fontSize: 11.5)),
+                          ],
+                        ),
+                      ),
+                      Text(
+                        '${r['type'] == 'credit' ? '+' : '-'}${_txSym(r['currency']?.toString())}${_commas((r['amount'] is num) ? r['amount'] as num : (num.tryParse('${r['amount']}') ?? 0))}',
+                        style: TextStyle(
+                            color: r['type'] == 'credit' ? _green : Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 
