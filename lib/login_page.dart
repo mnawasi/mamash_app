@@ -56,6 +56,8 @@ class _LoginPageState extends State<LoginPage> {
   static const Color _bg = Color(0xFF040C0B);
 
   final _phone = TextEditingController();
+  bool? _padTarget; // true = phone, false = PIN
+  bool get _onPhone => _savedPhone == null && (_padTarget ?? true);
   final _pin = TextEditingController();
   final _pinFocus = FocusNode();
   String? _savedPhone;
@@ -329,16 +331,20 @@ class _LoginPageState extends State<LoginPage> {
               fontWeight: FontWeight.w600,
               letterSpacing: 1));
     }
-    return TextField(
-      controller: _phone,
-      keyboardType: TextInputType.phone,
-      style: const TextStyle(color: Colors.white, fontSize: 20),
-      decoration: const InputDecoration(
-        border: InputBorder.none,
-        hintText: 'Phone number',
-        filled: false,
-        fillColor: Colors.transparent,
-        hintStyle: TextStyle(color: Colors.white38),
+    final t = _phone.text;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => setState(() => _padTarget = true),
+      child: Container(
+        height: 48,
+        alignment: Alignment.centerLeft,
+        child: Text(
+          t.isEmpty ? 'Phone number' : t,
+          style: TextStyle(
+              color: t.isEmpty ? Colors.white38 : Colors.white,
+              fontSize: 20,
+              letterSpacing: t.isEmpty ? 0 : 1),
+        ),
       ),
     );
   }
@@ -347,6 +353,15 @@ class _LoginPageState extends State<LoginPage> {
   void _pinKey(String k) {
     if (_loading) return;
     HapticFeedback.selectionClick();
+    if (_onPhone) {
+      final t = _phone.text;
+      if (k == 'del') {
+        if (t.isNotEmpty) setState(() => _phone.text = t.substring(0, t.length - 1));
+      } else if (t.length < 15) {
+        setState(() => _phone.text = t + k);
+      }
+      return;
+    }
     final cur = _pin.text;
     if (k == 'del') {
       if (cur.isNotEmpty) {
@@ -362,7 +377,10 @@ class _LoginPageState extends State<LoginPage> {
   // Six dots that fill up as the PIN is typed.
   Widget _pinField() {
     final n = _pin.text.length;
-    return SizedBox(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => setState(() => _padTarget = false),
+      child: SizedBox(
       height: 64,
       child: Row(
         children: [
@@ -380,7 +398,7 @@ class _LoginPageState extends State<LoginPage> {
             ),
         ],
       ),
-    );
+    ));
   }
 
   // The Mamash number pad (no phone keyboard needed).
