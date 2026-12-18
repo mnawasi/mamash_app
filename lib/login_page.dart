@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mamash_app/country_config.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 import 'supabase_bridge.dart';
 import 'package:mamash_app/main_shell.dart';
 import 'package:mamash_app/signup_page.dart';
@@ -157,11 +158,30 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<String?> _emailForPhone(String raw, {bool exact = false}) async {
     final vars = exact ? [raw] : _variants(raw);
-    final users = FirebaseFirestore.instance.collection('users');
-    for (final field in ['phoneNumber', 'phone']) {
-      final q = await users.where(field, whereIn: vars).limit(1).get();
-      if (q.docs.isNotEmpty) return q.docs.first.data()['email'] as String?;
-    }
+    // 1) Supabase first (works before login, no Firestore permission needed).
+    try {
+      final r = await Supabase.instance.client
+          .rpc('email_for_phone', params: {'p': vars})
+          .timeout(const Duration(seconds: 12));
+      String? found;
+      if (r is String) {
+        found = r;
+      } else if (r is List && r.isNotEmpty) {
+        final f = r.first;
+        found = f is String ? f : (f is Map ? f['email'] as String? : null);
+      } else if (r is Map) {
+        found = r['email'] as String?;
+      }
+      if (found != null && found.trim().isNotEmpty) return found.trim();
+    } catch (_) {}
+    // 2) Old Firestore lookup (may be blocked by rules before login).
+    try {
+      final users = FirebaseFirestore.instance.collection('users');
+      for (final field in ['phoneNumber', 'phone']) {
+        final q = await users.where(field, whereIn: vars).limit(1).get();
+        if (q.docs.isNotEmpty) return q.docs.first.data()['email'] as String?;
+      }
+    } catch (_) {}
     return null;
   }
 
@@ -233,9 +253,10 @@ class _LoginPageState extends State<LoginPage> {
     } on FirebaseAuthException catch (e) {
       _pin.clear();
       _msg(_authMessage(e));
-    } catch (_) {
+    } catch (e) {
       _pin.clear();
-      _msg('Login failed. Check your connection and try again.');
+      final t = e.toString().replaceAll('\n', ' ');
+      _msg('Login failed: ${t.length > 90 ? t.substring(0, 90) : t}');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
