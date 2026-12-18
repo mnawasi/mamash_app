@@ -20,25 +20,148 @@ class _TvSubscriptionPageState extends State<TvSubscriptionPage> {
   static const Color _cardDark = Color(0xFF1E1E1E);
   static const Color _accentGreen = Color(0xFF1DBF8A);
 
-  final List<Map<String, String>> _providers = [
-    {'name': 'DStv', 'icon': 'D', 'color': '0xFF1565C0'},
-    {'name': 'GOtv', 'icon': 'G', 'color': '0xFF2E7D32'},
-    {'name': 'Startimes', 'icon': 'S', 'color': '0xFFD32F2F'},
-  ];
+  static const Map<String, List<String>> _brands = {
+    'DStv': ['D', '0xFF1565C0'],
+    'GOtv': ['G', '0xFF2E7D32'],
+    'Startimes': ['S', '0xFFD32F2F'],
+    'Sky': ['S', '0xFF0B5CAD'],
+    'Virgin Media': ['V', '0xFFC62828'],
+    'BT TV': ['B', '0xFF6A1B9A'],
+    'NOW': ['N', '0xFF00897B'],
+    'YouTube TV': ['Y', '0xFFD32F2F'],
+    'Sling': ['S', '0xFF1565C0'],
+    'DirecTV': ['D', '0xFF37474F'],
+    'Hulu + Live': ['H', '0xFF2E7D32'],
+    'Rogers': ['R', '0xFFD32F2F'],
+    'Bell': ['B', '0xFF1565C0'],
+    'Telus': ['T', '0xFF2E7D32'],
+  };
 
-  final List<Map<String, String>> _plans = [
-    {'name': 'Padi', 'price': '₦1,850', 'duration': '1 Month'},
-    {'name': 'Yanga', 'price': '₦2,565', 'duration': '1 Month'},
-    {'name': 'Confam', 'price': '₦4,615', 'duration': '1 Month'},
-    {'name': 'Premium', 'price': '₦29,500', 'duration': '1 Month'},
-    {'name': 'Compact', 'price': '₦19,000', 'duration': '1 Month'},
-    {'name': 'Compact Plus', 'price': '₦30,000', 'duration': '1 Month'},
-  ];
+  // SAMPLE plans and prices, in each country's own currency. Replace with your
+  // real provider prices. Each plan is [name, price, duration].
+  static const Map<String, Map<String, List<List<String>>>> _catalog = {
+    'Nigeria': {
+      'DStv': [
+        ['Padi', '4400', '1 Month'],
+        ['Yanga', '6000', '1 Month'],
+        ['Confam', '11000', '1 Month'],
+        ['Compact', '19000', '1 Month'],
+        ['Compact Plus', '30000', '1 Month'],
+        ['Premium', '44500', '1 Month'],
+      ],
+      'GOtv': [
+        ['Smallie', '1900', '1 Month'],
+        ['Jinja', '3900', '1 Month'],
+        ['Jolli', '5800', '1 Month'],
+        ['Max', '8500', '1 Month'],
+        ['Supa', '11400', '1 Month'],
+      ],
+      'Startimes': [
+        ['Nova', '1900', '1 Month'],
+        ['Basic', '3700', '1 Month'],
+        ['Smart', '4700', '1 Month'],
+        ['Classic', '5500', '1 Month'],
+        ['Super', '9000', '1 Month'],
+      ],
+    },
+    'Ghana': {
+      'DStv': [
+        ['Padi', '50', '1 Month'],
+        ['Yanga', '75', '1 Month'],
+        ['Confam', '135', '1 Month'],
+        ['Compact', '250', '1 Month'],
+        ['Premium', '450', '1 Month'],
+      ],
+      'GOtv': [
+        ['Lite', '25', '1 Month'],
+        ['Value', '40', '1 Month'],
+        ['Plus', '65', '1 Month'],
+        ['Max', '100', '1 Month'],
+      ],
+      'Startimes': [
+        ['Nova', '25', '1 Month'],
+        ['Basic', '40', '1 Month'],
+        ['Classic', '60', '1 Month'],
+        ['Super', '100', '1 Month'],
+      ],
+    },
+    'England': {
+      'Sky': [
+        ['Sky Stream', '26', '1 Month'],
+        ['Entertainment', '29', '1 Month'],
+        ['Ultimate TV', '43', '1 Month'],
+      ],
+      'Virgin Media': [
+        ['M100', '28', '1 Month'],
+        ['M250', '32', '1 Month'],
+        ['M500', '38', '1 Month'],
+      ],
+      'BT TV': [
+        ['Entertainment', '25', '1 Month'],
+        ['Sport', '40', '1 Month'],
+      ],
+      'NOW': [
+        ['Entertainment', '10', '1 Month'],
+        ['Cinema', '12', '1 Month'],
+        ['Sports', '35', '1 Month'],
+      ],
+    },
+    'USA': {
+      'YouTube TV': [
+        ['Base Plan', '83', '1 Month'],
+      ],
+      'Sling': [
+        ['Orange', '46', '1 Month'],
+        ['Blue', '51', '1 Month'],
+        ['Orange + Blue', '66', '1 Month'],
+      ],
+      'DirecTV': [
+        ['Entertainment', '90', '1 Month'],
+        ['Choice', '110', '1 Month'],
+      ],
+      'Hulu + Live': [
+        ['Hulu + Live TV', '77', '1 Month'],
+      ],
+    },
+    'Canada': {
+      'Rogers': [
+        ['Ignite Starter', '60', '1 Month'],
+        ['Ignite Popular', '85', '1 Month'],
+      ],
+      'Bell': [
+        ['Fibe Basic', '70', '1 Month'],
+        ['Fibe Popular', '95', '1 Month'],
+      ],
+      'Telus': [
+        ['Optik Basic', '65', '1 Month'],
+        ['Optik Popular', '90', '1 Month'],
+      ],
+    },
+  };
 
-  // Plan prices are stored in naira and shown in the user's own currency.
-  String _priceLabel(String ngnText) {
-    final n = int.tryParse(ngnText.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-    return CountryConfig.current.label(n);
+  Map<String, List<List<String>>> get _offer =>
+      _catalog[CountryConfig.current.name] ?? _catalog['Nigeria']!;
+
+  String get _provider => _offer.containsKey(_selectedProvider) ? _selectedProvider : _offer.keys.first;
+
+  String get _idLabel => (CountryConfig.current.name == 'Nigeria' || CountryConfig.current.name == 'Ghana')
+      ? 'Smart card / IUC number'
+      : 'Account number';
+
+  List<Map<String, String>> get _providers => [
+        for (final n in _offer.keys)
+          {'name': n, 'icon': _brands[n]?[0] ?? n[0], 'color': _brands[n]?[1] ?? '0xFF455A64'},
+      ];
+
+  List<Map<String, String>> get _plans => [
+        for (final pl in (_offer[_provider] ?? _offer.values.first))
+          {'name': pl[0], 'price': pl[1], 'duration': pl[2]},
+      ];
+
+  String _priceLabel(String p) {
+    final v = double.tryParse(p) ?? 0;
+    final whole = v == v.roundToDouble();
+    return '${CountryConfig.current.symbol}${whole ? CountryConfig.groupInt(v.round()) : v.toStringAsFixed(2)}';
   }
 
   void _resolveCustomer() {
@@ -155,7 +278,7 @@ class _TvSubscriptionPageState extends State<TvSubscriptionPage> {
             children: _providers.map((p) => _providerTile(p)).toList(),
           ),
           const SizedBox(height: 20),
-          const Text('Smart card / IUC number', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
+          Text(_idLabel, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
           const SizedBox(height: 10),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
@@ -217,11 +340,12 @@ class _TvSubscriptionPageState extends State<TvSubscriptionPage> {
   }
 
   Widget _providerTile(Map<String, String> provider) {
-    final bool selected = provider['name'] == _selectedProvider;
+    final bool selected = provider['name'] == _provider;
     return Expanded(
       child: GestureDetector(
         onTap: () => setState(() {
           _selectedProvider = provider['name']!;
+          _selectedPlan = null;
           _resolvedCustomerName = null;
         }),
         child: Column(
