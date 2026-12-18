@@ -1,6 +1,7 @@
 import 'package:mamash_app/mamash_db.dart';
 import 'package:mamash_app/withdraw_page.dart';
 import 'dart:async';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 import 'package:flutter/material.dart';
 import 'country_config.dart';
 import 'search_page.dart';
@@ -565,7 +566,117 @@ class _WalletPageState extends State<WalletPage> {
   }
 
   // ---------- Recent transactions ----------
+  Future<List<Map<String, dynamic>>> _loadTx() async {
+    final uid = Supabase.instance.client.auth.currentUser?.id;
+    if (uid == null) return [];
+    final r = await Supabase.instance.client
+        .from('transactions')
+        .select()
+        .eq('user_id', uid)
+        .order('created_at', ascending: false)
+        .limit(5);
+    return List<Map<String, dynamic>>.from(r);
+  }
+
+  String _txSym(String? c) {
+    switch ((c ?? 'NGN').toUpperCase()) {
+      case 'NGN':
+        return '\u20a6';
+      case 'USD':
+        return '\$';
+      case 'GBP':
+        return '\u00a3';
+      case 'EUR':
+        return '\u20ac';
+      case 'GHS':
+        return 'GH\u20b5';
+      default:
+        return '${(c ?? '').toUpperCase()} ';
+    }
+  }
+
+  String _txNum(num v) {
+    final fixed = v.toStringAsFixed(v == v.roundToDouble() ? 0 : 2);
+    final parts = fixed.split('.');
+    final s = parts[0];
+    final b = StringBuffer();
+    for (int i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+      b.write(s[i]);
+    }
+    return parts.length > 1 ? '$b.${parts[1]}' : b.toString();
+  }
+
   Widget _recent() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _loadTx(),
+      builder: (context, snap) {
+        final rows = snap.data ?? const <Map<String, dynamic>>[];
+        if (rows.isEmpty) return _recentEmpty();
+        return Container(
+          padding: const EdgeInsets.all(12),
+          decoration: _card(),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text('Recent Transactions',
+                        style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
+                  ),
+                  GestureDetector(
+                    onTap: () => _goTo(const TransactionHistoryPage()),
+                    child: const Row(
+                      children: [
+                        Text('See all', style: TextStyle(color: _green, fontSize: 13, fontWeight: FontWeight.w600)),
+                        Icon(Icons.chevron_right, color: _green, size: 18),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              for (final r in rows)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: [
+                      Icon(r['type'] == 'credit' ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded,
+                          color: r['type'] == 'credit' ? _green : Colors.redAccent, size: 20),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('${r['title'] ?? ''}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
+                            Text('${r['subtitle'] ?? ''}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Colors.white54, fontSize: 11.5)),
+                          ],
+                        ),
+                      ),
+                      Text(
+                        '${r['type'] == 'credit' ? '+' : '-'}${_txSym(r['currency']?.toString())}${_txNum((r['amount'] is num) ? r['amount'] as num : (num.tryParse('${r['amount']}') ?? 0))}',
+                        style: TextStyle(
+                            color: r['type'] == 'credit' ? _green : Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _recentEmpty() {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: _card(),

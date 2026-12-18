@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'mamash_db.dart';
 
 class NotificationPage extends StatefulWidget {
   const NotificationPage({super.key});
@@ -17,15 +16,9 @@ class _NotificationPageState extends State<NotificationPage> {
 
   static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-  CollectionReference<Map<String, dynamic>>? get _col {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return null;
-    return FirebaseFirestore.instance.collection('users').doc(uid).collection('notifications');
-  }
-
-  DateTime _dateOf(QueryDocumentSnapshot<Map<String, dynamic>> d) {
-    final t = d.data()['createdAt'];
-    return t is Timestamp ? t.toDate() : DateTime.now();
+  DateTime _dateOf(Map<String, dynamic> d) {
+    final t = d['createdAt'];
+    return t is DateTime ? t : DateTime.now();
   }
 
   String _dayLabel(DateTime d) {
@@ -61,13 +54,12 @@ class _NotificationPageState extends State<NotificationPage> {
     }
   }
 
-  Future<void> _markAllRead(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) async {
-    final batch = FirebaseFirestore.instance.batch();
-    for (final d in docs) {
-      if (d.data()['read'] != true) batch.update(d.reference, {'read': true});
-    }
+  Future<void> _markAllRead(List<Map<String, dynamic>> docs) async {
     try {
-      await batch.commit();
+      final store = MamashDb.docs('notifications');
+      for (final d in docs) {
+        if (d['read'] != true) await store.set(d['id'] as String, {'read': true}, merge: true);
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not update. Please try again.')));
@@ -77,7 +69,7 @@ class _NotificationPageState extends State<NotificationPage> {
 
   @override
   Widget build(BuildContext context) {
-    final col = _col;
+    final signedIn = MamashDb.uid != null;
     return Scaffold(
       backgroundColor: _bg,
       appBar: AppBar(
@@ -87,10 +79,10 @@ class _NotificationPageState extends State<NotificationPage> {
         title: const Text('Notifications',
             style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
       ),
-      body: col == null
+      body: !signedIn
           ? _message(Icons.lock_outline, 'Please log in', 'Log in to see your notifications.')
-          : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: col.orderBy('createdAt', descending: true).limit(100).snapshots(),
+          : StreamBuilder<List<Map<String, dynamic>>>(
+              stream: MamashDb.docs('notifications').stream(),
               builder: (context, snap) {
                 if (snap.hasError) {
                   return _message(Icons.error_outline, 'Could not load notifications', 'Please try again later.');
@@ -98,13 +90,13 @@ class _NotificationPageState extends State<NotificationPage> {
                 if (!snap.hasData) {
                   return const Center(child: CircularProgressIndicator(color: _green));
                 }
-                final docs = snap.data!.docs;
+                final docs = snap.data!;
                 if (docs.isEmpty) {
                   return _message(Icons.notifications_none, 'No notifications yet',
                       'Updates about your payments and rewards will show up here.');
                 }
-                final unread = docs.where((d) => d.data()['read'] != true).length;
-                final groups = <String, List<QueryDocumentSnapshot<Map<String, dynamic>>>>{};
+                final unread = docs.where((d) => d['read'] != true).length;
+                final groups = <String, List<Map<String, dynamic>>>{};
                 for (final d in docs) {
                   groups.putIfAbsent(_dayLabel(_dateOf(d)), () => []).add(d);
                 }
@@ -135,13 +127,15 @@ class _NotificationPageState extends State<NotificationPage> {
     );
   }
 
-  Widget _tile(QueryDocumentSnapshot<Map<String, dynamic>> d) {
-    final m = d.data();
+  Widget _tile(Map<String, dynamic> d) {
+    final m = d;
     final unread = m['read'] != true;
     final (icon, color) = _look(m['type'] as String?);
     return GestureDetector(
       onTap: () {
-        if (unread) d.reference.update({'read': true}).catchError((_) {});
+        if (unread) {
+          MamashDb.docs('notifications').set(d['id'] as String, {'read': true}, merge: true).catchError((_) {});
+        }
       },
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),

@@ -24,6 +24,7 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
 
   List<Map<String, dynamic>> _rows = [];
   bool _loadingRows = true;
+  String? _err;
 
   static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -39,7 +40,9 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
             .limit(200);
         _rows = List<Map<String, dynamic>>.from(r);
       }
-    } catch (_) {}
+    } catch (e) {
+      _err = e.toString();
+    }
     if (mounted) setState(() => _loadingRows = false);
   }
 
@@ -230,7 +233,11 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
       return Center(
         child: _loadingRows
             ? const CircularProgressIndicator(color: _accentGreen)
-            : const Text('No transactions found', style: TextStyle(color: Colors.white38, fontSize: 14)),
+            : Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(_err == null ? 'No transactions found' : 'Could not load: $_err',
+                    textAlign: TextAlign.center, style: const TextStyle(color: Colors.white38, fontSize: 14)),
+              ),
       );
     }
 

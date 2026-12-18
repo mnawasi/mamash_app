@@ -34,7 +34,6 @@ class DashboardPage extends StatefulWidget {
 class _DashboardPageState extends State<DashboardPage> {
   double _nairaBalance = 0.00;
   double _dollarBalance = 0.00;
-  static const int _unreadNotifications = 0;
 
   bool _balanceHidden = false;
   String _accountNumber = '';
@@ -348,7 +347,13 @@ class _DashboardPageState extends State<DashboardPage> {
         const SizedBox(width: 6),
         _iconBtn(Icons.search, () => _goTo(const SearchPage())),
         const SizedBox(width: 6),
-        _iconBtn(Icons.notifications_none, () => _goTo(const NotificationPage()), badge: _unreadNotifications),
+        StreamBuilder<List<Map<String, dynamic>>>(
+          stream: MamashDb.docs('notifications').stream(),
+          builder: (context, snap) {
+            final n = (snap.data ?? const <Map<String, dynamic>>[]).where((d) => d['read'] != true).length;
+            return _iconBtn(Icons.notifications_none, () => _goTo(const NotificationPage()), badge: n);
+          },
+        ),
         const SizedBox(width: 6),
         _iconBtn(Icons.settings_outlined, () => _goTo(const ProfilePage())),
       ],
