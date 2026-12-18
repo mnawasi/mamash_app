@@ -1,5 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'mamash_db.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mamash_app/country_config.dart';
@@ -32,34 +31,25 @@ class _ReceiveMoneyPageState extends State<ReceiveMoneyPage> {
   }
 
   Future<void> _load() async {
-    final user = FirebaseAuth.instance.currentUser;
-    var name = user?.displayName ?? '';
+    var name = '';
     var account = '';
     var dollar = '';
     var phone = '';
     var country = CountryConfig.current;
-    if (user != null) {
-      try {
-        final doc = await FirebaseFirestore.instance
-            .collection('users')
-            .doc(user.uid)
-            .get();
-        final d = doc.data();
-        if (d != null) {
-          for (final k in ['fullName', 'name', 'displayName']) {
-            final v = d[k];
-            if (v is String && v.trim().isNotEmpty) {
-              name = v.trim();
-              break;
-            }
-          }
-          phone = ((d['phoneNumber'] ?? d['phone']) as String?)?.trim() ?? '';
-          account = (d['accountNumber'] as String?)?.trim() ?? '';
-          dollar = (d['dollarAccountNumber'] as String?)?.trim() ?? '';
-          country = CountryConfig.fromName(d['country'] as String?);
+    try {
+      final d = await MamashDb.getUser();
+      for (final k in ['fullName', 'name', 'displayName']) {
+        final v = d[k];
+        if (v is String && v.trim().isNotEmpty) {
+          name = v.trim();
+          break;
         }
-      } catch (_) {}
-    }
+      }
+      phone = ((d['phoneNumber'] ?? d['phone']) as String?)?.trim() ?? '';
+      account = (d['accountNumber'] as String?)?.trim() ?? '';
+      dollar = (d['dollarAccountNumber'] as String?)?.trim() ?? '';
+      country = CountryConfig.fromName(d['country'] as String?);
+    } catch (_) {}
     if (account.isEmpty && phone.isNotEmpty) {
       final digits = phone.replaceAll(RegExp(r'[^0-9]'), '');
       account =

@@ -2,8 +2,7 @@ import 'transfer_mamash_page.dart';
 import 'transfer_bank_page.dart';
 import 'scan_page.dart';
 import 'package:mamash_app/country_config.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'mamash_db.dart';
 import 'package:flutter/material.dart';
 import 'international_transfer_page.dart';
 
@@ -34,11 +33,9 @@ class _SendMoneyPageState extends State<SendMoneyPage> {
   }
 
   Future<void> _loadCountry() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
     try {
-      final doc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
-      final name = doc.data()?['country'];
+      final d = await MamashDb.getUser();
+      final name = d['country'];
       if (name is String && mounted) {
         setState(() => _country = CountryConfig.fromName(name));
       }

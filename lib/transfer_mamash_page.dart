@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'mamash_db.dart';
 import 'country_config.dart';
 import 'send_common.dart';
 
@@ -17,6 +17,7 @@ class _TransferMamashPageState extends State<TransferMamashPage> {
   final _recipient = TextEditingController();
   final _note = TextEditingController();
   int? _amount;
+  bool _busy = false;
 
   @override
   void initState() {
@@ -61,10 +62,35 @@ class _TransferMamashPageState extends State<TransferMamashPage> {
     if (ok) _send();
   }
 
-  // TODO: connect real sending here. It must run on your server (a Cloud Function) that finds
-  // the recipient, checks the balance and the user's tier limit, then moves the money in one step.
-  void _send() {
-    _msg('Sending is not connected yet');
+  // Money moves on the server (Postgres function transfer_to_mamash): it finds the
+  // recipient, checks the balance and moves the money in one safe step.
+  Future<void> _send() async {
+    final amt = _amount;
+    if (amt == null || _busy) return;
+    setState(() => _busy = true);
+    try {
+      final res = await Supabase.instance.client.rpc('transfer_to_mamash', params: {
+        'p_phone': _phoneMode ? '${_country.dial}$_digits' : '',
+        'p_username': _phoneMode ? '' : _recipient.text.trim(),
+        'p_amount': amt,
+        'p_currency': _country.currencyCode,
+        'p_note': _note.text.trim(),
+      });
+      final name = (res is Map ? res['recipient_name'] : null) ?? 'the recipient';
+      _msg('Sent ${_country.symbol}${fmtNumber(amt)} to $name');
+      if (mounted) {
+        setState(() {
+          _recipient.clear();
+          _note.clear();
+        });
+      }
+    } on PostgrestException catch (e) {
+      _msg(e.message);
+    } catch (_) {
+      _msg('Could not send. Check your connection and try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -169,24 +195,16 @@ class _TransferMamashPageState extends State<TransferMamashPage> {
       padding: EdgeInsets.symmetric(vertical: 6),
       child: Text('No recent transfers yet', style: TextStyle(color: Colors.white38, fontSize: 13.5)),
     );
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return empty;
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .collection('recentRecipients')
-          .orderBy('lastAt', descending: true)
-          .limit(6)
-          .snapshots(),
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: MamashDb.docs('recentRecipients').stream(),
       builder: (context, snap) {
-        final docs = snap.data?.docs ?? [];
+        final docs = (snap.data ?? const <Map<String, dynamic>>[]).take(6).toList();
         if (docs.isEmpty) return empty;
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
             children: docs.map((d) {
-              final m = d.data();
+              final m = d;
               final name = (m['name'] ?? '') as String;
               final phone = (m['phone'] ?? '') as String;
               final initials = name.trim().isEmpty

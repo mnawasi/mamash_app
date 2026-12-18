@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class TransactionHistoryPage extends StatefulWidget {
   const TransactionHistoryPage({super.key});
@@ -21,20 +22,91 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
     {'label': 'Debit'},
   ];
 
-  final Map<String, List<Map<String, String>>> _groupedTransactions = {
-    'Today': [
-      {'title': 'Data Purchase', 'subtitle': 'MTN 1GB', 'amount': '-₦500', 'time': '10:24 AM', 'type': 'debit'},
-      {'title': 'Cashback', 'subtitle': 'Data voucher reward', 'amount': '+₦15', 'time': '10:25 AM', 'type': 'credit'},
-    ],
-    'Yesterday': [
-      {'title': 'Wallet Funding', 'subtitle': 'Bank Transfer', 'amount': '+₦20,000', 'time': '3:12 PM', 'type': 'credit'},
-      {'title': 'Airtime Purchase', 'subtitle': 'Airtel ₦200', 'amount': '-₦200', 'time': '9:05 AM', 'type': 'debit'},
-    ],
-    'Jul 20, 2026': [
-      {'title': 'Electricity Bill', 'subtitle': 'IKEDC Prepaid', 'amount': '-₦5,000', 'time': '1:18 PM', 'type': 'debit'},
-      {'title': 'Transfer to Bank', 'subtitle': 'GTBank •••• 1234', 'amount': '-₦10,000', 'time': '11:02 AM', 'type': 'debit'},
-    ],
-  };
+  List<Map<String, dynamic>> _rows = [];
+  bool _loadingRows = true;
+
+  static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  Future<void> _load() async {
+    try {
+      final uid = Supabase.instance.client.auth.currentUser?.id;
+      if (uid != null) {
+        final r = await Supabase.instance.client
+            .from('transactions')
+            .select()
+            .eq('user_id', uid)
+            .order('created_at', ascending: false)
+            .limit(200);
+        _rows = List<Map<String, dynamic>>.from(r);
+      }
+    } catch (_) {}
+    if (mounted) setState(() => _loadingRows = false);
+  }
+
+  String _sym(String? c) {
+    switch ((c ?? 'NGN').toUpperCase()) {
+      case 'NGN':
+        return '\u20a6';
+      case 'USD':
+        return '\$';
+      case 'GBP':
+        return '\u00a3';
+      case 'EUR':
+        return '\u20ac';
+      case 'GHS':
+        return 'GH\u20b5';
+      default:
+        return '${(c ?? '').toUpperCase()} ';
+    }
+  }
+
+  String _num(num v) {
+    final s = v.round().toString();
+    final b = StringBuffer();
+    for (int i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+      b.write(s[i]);
+    }
+    return b.toString();
+  }
+
+  Map<String, List<Map<String, String>>> get _groupedTransactions {
+    final q = _searchController.text.trim().toLowerCase();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final out = <String, List<Map<String, String>>>{};
+    for (final r in _rows) {
+      final title = (r['title'] ?? '').toString();
+      final sub = (r['subtitle'] ?? '').toString();
+      if (q.isNotEmpty && !('$title $sub'.toLowerCase().contains(q))) continue;
+      final dt = (DateTime.tryParse((r['created_at'] ?? '').toString()) ?? now).toLocal();
+      final day = DateTime(dt.year, dt.month, dt.day);
+      final diff = today.difference(day).inDays;
+      final label = diff == 0
+          ? 'Today'
+          : diff == 1
+              ? 'Yesterday'
+              : '${_months[dt.month - 1]} ${dt.day}, ${dt.year}';
+      final credit = r['type'] == 'credit';
+      final amt = (r['amount'] is num) ? (r['amount'] as num) : (num.tryParse('${r['amount']}') ?? 0);
+      final h = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
+      final time = '$h:${dt.minute.toString().padLeft(2, '0')} ${dt.hour >= 12 ? 'PM' : 'AM'}';
+      (out[label] ??= []).add({
+        'title': title,
+        'subtitle': sub,
+        'amount': '${credit ? '+' : '-'}${_sym(r['currency']?.toString())}${_num(amt)}',
+        'time': time,
+        'type': credit ? 'credit' : 'debit',
+      });
+    }
+    return out;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
 
   List<Map<String, String>> _filteredList(List<Map<String, String>> list) {
     if (_selectedFilter == 'All') return list;
@@ -100,6 +172,7 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
           Expanded(
             child: TextField(
               controller: _searchController,
+              onChanged: (_) => setState(() {}),
               style: const TextStyle(color: Colors.white, fontSize: 14),
               decoration: const InputDecoration(
                 hintText: 'Search transactions',
@@ -154,8 +227,10 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
         .toList();
 
     if (entries.isEmpty) {
-      return const Center(
-        child: Text('No transactions found', style: TextStyle(color: Colors.white38, fontSize: 14)),
+      return Center(
+        child: _loadingRows
+            ? const CircularProgressIndicator(color: _accentGreen)
+            : const Text('No transactions found', style: TextStyle(color: Colors.white38, fontSize: 14)),
       );
     }
 
