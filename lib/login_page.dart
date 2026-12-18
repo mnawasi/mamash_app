@@ -343,39 +343,87 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
+  // One key press on the in-app PIN pad.
+  void _pinKey(String k) {
+    if (_loading) return;
+    HapticFeedback.selectionClick();
+    final cur = _pin.text;
+    if (k == 'del') {
+      if (cur.isNotEmpty) {
+        setState(() => _pin.text = cur.substring(0, cur.length - 1));
+      }
+      return;
+    }
+    if (cur.length >= 6) return;
+    setState(() => _pin.text = cur + k);
+    if (_pin.text.length == 6) _login();
+  }
+
+  // Six dots that fill up as the PIN is typed.
   Widget _pinField() {
-    // A normal, visible PIN box (dots). Tapping it opens the number keyboard.
+    final n = _pin.text.length;
     return SizedBox(
       height: 64,
-      child: TextField(
-        key: const ValueKey('pin_field'),
-        controller: _pin,
-        focusNode: _pinFocus,
-        obscureText: true,
-        obscuringCharacter: '\u25CF',
-        keyboardType: TextInputType.number,
-        textInputAction: TextInputAction.done,
-        maxLength: 6,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        style: const TextStyle(
-            color: Colors.white, fontSize: 22, letterSpacing: 10),
-        decoration: const InputDecoration(
-          border: InputBorder.none,
-          enabledBorder: InputBorder.none,
-          focusedBorder: InputBorder.none,
-          counterText: '',
-          hintText: '\u25CF\u25CF\u25CF\u25CF\u25CF\u25CF',
-          hintStyle:
-              TextStyle(color: Colors.white24, fontSize: 22, letterSpacing: 10),
-          filled: false,
-          fillColor: Colors.transparent,
-          contentPadding: EdgeInsets.zero,
-        ),
-        onChanged: (v) {
-          setState(() {});
-          if (v.length == 6) _login();
-        },
+      child: Row(
+        children: [
+          for (int i = 0; i < 6; i++)
+            Container(
+              margin: const EdgeInsets.only(right: 14),
+              width: 16,
+              height: 16,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: i < n ? _green : Colors.transparent,
+                border: Border.all(
+                    color: i < n ? _green : Colors.white38, width: 1.6),
+              ),
+            ),
+        ],
       ),
+    );
+  }
+
+  // The Mamash number pad (no phone keyboard needed).
+  Widget _keypad() {
+    Widget key(String label, {String? value, IconData? icon}) {
+      return Expanded(
+        child: Padding(
+          padding: const EdgeInsets.all(5),
+          child: Material(
+            color: Colors.white.withValues(alpha: 0.06),
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => _pinKey(value ?? label),
+              child: SizedBox(
+                height: 54,
+                child: Center(
+                  child: icon != null
+                      ? Icon(icon, color: Colors.white, size: 24)
+                      : Text(label,
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 24,
+                              fontWeight: FontWeight.w600)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        Row(children: [key('1'), key('2'), key('3')]),
+        Row(children: [key('4'), key('5'), key('6')]),
+        Row(children: [key('7'), key('8'), key('9')]),
+        Row(children: [
+          const Expanded(child: SizedBox(height: 64)),
+          key('0'),
+          key('', value: 'del', icon: Icons.backspace_outlined),
+        ]),
+      ],
     );
   }
 
@@ -527,6 +575,8 @@ class _LoginPageState extends State<LoginPage> {
                   _row('Username', _usernameField()),
                   const SizedBox(height: 16),
                   _row('PIN', _pinField()),
+                  const SizedBox(height: 10),
+                  _keypad(),
                   const SizedBox(height: 4),
                   Align(
                     alignment: Alignment.centerRight,
