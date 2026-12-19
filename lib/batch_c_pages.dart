@@ -1,8 +1,5 @@
-import 'dart:convert';
-import 'dart:math';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:crypto/crypto.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -42,15 +39,8 @@ class _TransactionPinPageState extends State<TransactionPinPage> {
   final _new = TextEditingController();
   final _confirm = TextEditingController();
   String? _hash;
-  String? _salt;
   bool _loading = true;
   bool _busy = false;
-
-  DocumentReference<Map<String, dynamic>>? get _ref {
-    final u = FirebaseAuth.instance.currentUser;
-    if (u == null) return null;
-    return FirebaseFirestore.instance.collection('users').doc(u.uid).collection('settings').doc('security');
-  }
 
   @override
   void initState() {
@@ -68,36 +58,33 @@ class _TransactionPinPageState extends State<TransactionPinPage> {
 
   Future<void> _load() async {
     try {
-      final d = await _ref?.get();
-      final m = d?.data();
-      _hash = m?['pinHash']?.toString();
-      _salt = m?['pinSalt']?.toString();
+      final r = await Supabase.instance.client.rpc('has_tx_pin');
+      _hash = r == true ? 'set' : null;
     } catch (_) {}
     if (mounted) setState(() => _loading = false);
   }
 
-  String _h(String salt, String pin) => sha256.convert(utf8.encode('$salt:$pin')).toString();
-
   void _msg(String t) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
 
   Future<void> _save() async {
-    final r = _ref;
-    if (r == null) return _msg('Please log in again');
+    if (Supabase.instance.client.auth.currentUser == null) return _msg('Please log in again');
     final has = _hash != null && _hash!.isNotEmpty;
-    if (has && _h(_salt ?? '', _old.text.trim()) != _hash) return _msg('Current PIN is not correct');
     final p = _new.text.trim();
     if (!RegExp(r'^\d{4}$').hasMatch(p)) return _msg('The PIN must be exactly 4 digits');
     if (p != _confirm.text.trim()) return _msg('The two PINs do not match');
-    final rnd = Random.secure();
-    final salt = base64UrlEncode(List.generate(12, (_) => rnd.nextInt(256)));
     setState(() => _busy = true);
     try {
-      await r.set({'pinHash': _h(salt, p), 'pinSalt': salt, 'pinUpdatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+      final res = await Supabase.instance.client
+          .rpc('set_tx_pin', params: {'p_new': p, 'p_old': has ? _old.text.trim() : null});
       if (!mounted) return;
-      _msg(has ? 'Transaction PIN changed' : 'Transaction PIN set');
-      Navigator.pop(context);
-    } catch (e) {
-      if (mounted) _msg('Could not save: $e');
+      if (res is Map && res['ok'] == true) {
+        _msg(has ? 'Transaction PIN changed' : 'Transaction PIN set');
+        Navigator.pop(context);
+      } else {
+        _msg((res is Map ? res['error'] : null)?.toString() ?? 'Could not save');
+      }
+    } catch (_) {
+      if (mounted) _msg('Could not save. Check your connection and try again.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }

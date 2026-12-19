@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'mamash_db.dart';
+import 'receipt_page.dart';
+import 'tx_pin.dart';
 import 'country_config.dart';
 import 'send_common.dart';
 
@@ -67,6 +69,8 @@ class _TransferMamashPageState extends State<TransferMamashPage> {
   Future<void> _send() async {
     final amt = _amount;
     if (amt == null || _busy) return;
+    final pin = await askTxPin(context);
+    if (pin == null || !mounted) return;
     setState(() => _busy = true);
     try {
       final res = await Supabase.instance.client.rpc('transfer_to_mamash', params: {
@@ -75,14 +79,20 @@ class _TransferMamashPageState extends State<TransferMamashPage> {
         'p_amount': amt,
         'p_currency': _country.currencyCode,
         'p_note': _note.text.trim(),
+        'p_pin': pin,
       });
-      final name = (res is Map ? res['recipient_name'] : null) ?? 'the recipient';
-      _msg('Sent ${_country.symbol}${fmtNumber(amt)} to $name');
-      if (mounted) {
+      if (!mounted) return;
+      if (res is Map && res['ok'] == true) {
         setState(() {
           _recipient.clear();
           _note.clear();
         });
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => TransferReceiptPage(data: Map<String, dynamic>.from(res))),
+        );
+      } else {
+        _msg((res is Map ? res['error'] : null)?.toString() ?? 'Transfer failed');
       }
     } on PostgrestException catch (e) {
       _msg(e.message);
