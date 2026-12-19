@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'confirm_sheet.dart';
 import 'country_config.dart';
+import 'pay_service.dart';
 
 class TvSubscriptionPage extends StatefulWidget {
   const TvSubscriptionPage({super.key});
@@ -441,7 +443,7 @@ class _TvSubscriptionPageState extends State<TvSubscriptionPage> {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed: _selectedPlan == null ? null : () {},
+              onPressed: _selectedPlan == null ? null : _pay,
               style: ElevatedButton.styleFrom(
                 backgroundColor: _accentGreen,
                 foregroundColor: Colors.black,
@@ -454,6 +456,47 @@ class _TvSubscriptionPageState extends State<TvSubscriptionPage> {
           ),
         ],
       ),
+    );
+  }
+
+  Future<void> _pay() async {
+    final found = _plans.where((p) => p['name'] == _selectedPlan).toList();
+    if (found.isEmpty) return;
+    final plan = found.first;
+    final id = _smartCardController.text.trim();
+    if (id.length < 5) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Enter a valid ${_idLabel.toLowerCase()}')));
+      return;
+    }
+    final price = double.tryParse(plan['price'] ?? '') ?? 0;
+    if (price <= 0) return;
+    final ok = await showConfirmSheet(
+      context,
+      title: 'Confirm subscription',
+      amount: _priceLabel(plan['price']!),
+      subtitle: '$_provider ${plan['name']}',
+      icon: Icons.tv,
+      rows: [
+        ConfirmRow(_idLabel, id),
+        ConfirmRow('Provider', _provider),
+        ConfirmRow('Plan', plan['name'] ?? ''),
+        ConfirmRow('Duration', plan['duration'] ?? ''),
+      ],
+    );
+    if (ok != true || !mounted) return;
+    await payService(
+      context,
+      kind: 'tv',
+      title: '$_provider ${plan['name']}',
+      subtitle: id,
+      amount: price,
+      currency: CountryConfig.current.currencyCode,
+      details: {
+        'Provider': _provider,
+        'Plan': plan['name'] ?? '',
+        'Duration': plan['duration'] ?? '',
+        _idLabel: id,
+      },
     );
   }
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'country_config.dart';
+import 'pay_service.dart';
 import 'send_common.dart';
 
 class TransferBankPage extends StatefulWidget {
@@ -119,12 +120,28 @@ class _TransferBankPageState extends State<TransferBankPage> {
     if (ok) _send();
   }
 
-  // TODO: connect real bank transfers here, through your payout provider and a server
-  // (a Cloud Function) that checks the balance, the tier limit and the account name.
-  void _send() {
-    _msg(_country.name == 'Nigeria'
-        ? 'Bank transfer is not connected yet'
-        : 'Bank transfers to ${_country.name} are coming soon');
+  Future<void> _send() async {
+    if (_country.name != 'Nigeria') {
+      _msg('Bank transfers to ${_country.name} are coming soon');
+      return;
+    }
+    final amt = _amount;
+    if (amt == null) return;
+    final details = <String, String>{'Bank': _bank ?? ''};
+    for (int i = 0; i < _spec.fields.length; i++) {
+      details[_spec.fields[i].label] = _ctrls[i].text;
+    }
+    final narration = _narration.text.trim();
+    if (narration.isNotEmpty) details['Narration'] = narration;
+    await payService(
+      context,
+      kind: 'bank',
+      title: 'Transfer to ${_bank ?? 'bank'}',
+      subtitle: _ctrls.isEmpty ? '' : _ctrls.first.text,
+      amount: amt,
+      currency: _country.currencyCode,
+      details: details,
+    );
   }
 
   @override

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'confirm_sheet.dart';
+import 'pay_service.dart';
 import 'country_config.dart';
 import 'send_common.dart' show loadUserCountry;
 import 'transaction_history_page.dart';
@@ -171,10 +172,22 @@ class _InternationalTransferPageState extends State<InternationalTransferPage> {
     if (ok == true) _submit();
   }
 
-  // TODO: connect your existing international transfer logic here.
-  // Available: _dest, _name.text, _account.text, _bank.text, _sendAmount, _receiveAmount.
-  void _submit() {
-    _msg('International transfer is not connected yet');
+  Future<void> _submit() async {
+    await payService(
+      context,
+      kind: 'international',
+      title: 'Transfer to ${_name.text.trim()}',
+      subtitle: '${_bank.text.trim()}, ${_dest.name}',
+      amount: _sendAmount,
+      currency: _from.currencyCode,
+      details: {
+        'Recipient': _name.text.trim(),
+        'Bank': _bank.text.trim(),
+        'Account': _account.text.trim(),
+        'Country': _dest.name,
+        'Recipient gets': '${_dest.symbol}${_money(_receiveAmount)} (estimated)',
+      },
+    );
   }
 
   // ---------- Build ----------

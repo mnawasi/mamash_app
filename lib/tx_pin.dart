@@ -153,3 +153,20 @@ class _PinSheetState extends State<_PinSheet> {
     );
   }
 }
+
+/// Asks for the PIN and has the server check it (with the 5-tries lock).
+/// Returns true only when the PIN is right.
+Future<bool> confirmTxPin(BuildContext context) async {
+  final pin = await askTxPin(context);
+  if (pin == null || !context.mounted) return false;
+  String err;
+  try {
+    final r = await Supabase.instance.client.rpc('verify_tx_pin', params: {'p_pin': pin});
+    if (r is Map && r['ok'] == true) return true;
+    err = (r is Map ? r['error'] : null)?.toString() ?? 'Wrong transaction PIN';
+  } catch (_) {
+    err = 'Could not check your PIN. Check your connection and try again.';
+  }
+  if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+  return false;
+}

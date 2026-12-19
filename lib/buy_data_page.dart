@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'confirm_sheet.dart';
+import 'pay_service.dart';
 import 'transaction_history_page.dart';
 
 class BuyDataPage extends StatefulWidget {
@@ -322,10 +323,22 @@ class _BuyDataPageState extends State<BuyDataPage> {
     if (ok == true) _purchase(plan);
   }
 
-  // TODO: connect your existing data purchase logic here.
-  // Available: _country, _network, _phone.text, plan.size, plan.price.
-  void _purchase(_Plan plan) {
-    _msg('Data purchase is not connected yet');
+  Future<void> _purchase(_Plan plan) async {
+    final phone = '${_country.dial} ${_phone.text.trim()}';
+    await payService(
+      context,
+      kind: 'data',
+      title: '$_network ${plan.size} data',
+      subtitle: phone,
+      amount: plan.price,
+      currency: currencyForCountry(_country.name),
+      details: {
+        'Network': _network,
+        'Phone number': phone,
+        'Data plan': plan.size,
+        'Validity': '${plan.validity}',
+      },
+    );
   }
 
   // ---------- Build ----------

@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../country_config.dart';
+import '../tx_pin.dart';
 
 const _bg = Color(0xFF03110F);
 const _panel = Color(0xFF08201D);
@@ -344,6 +345,8 @@ class _BrandTradePageState extends State<BrandTradePage> {
     final code = _code.text.trim();
     if (widget.sell && code.length < 6) return _msg('Enter the gift card code');
     if (total == null) return;
+    if (!widget.sell && !await confirmTxPin(context)) return;
+    if (!mounted) return;
 
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     final r = Random.secure();

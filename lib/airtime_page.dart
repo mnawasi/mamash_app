@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'confirm_sheet.dart';
+import 'pay_service.dart';
 
 class AirtimePage extends StatefulWidget {
   const AirtimePage({super.key});
@@ -254,10 +255,19 @@ class _AirtimePageState extends State<AirtimePage> {
     if (ok == true) _purchase();
   }
 
-  // TODO: connect your existing airtime purchase logic here.
-  // Available: _country, _network, _phone.text, _amount.
-  void _purchase() {
-    _msg('Airtime purchase is not connected yet');
+  Future<void> _purchase() async {
+    final a = _amount;
+    if (a == null) return;
+    final phone = '${_country.dial} ${_phone.text.trim()}';
+    await payService(
+      context,
+      kind: 'airtime',
+      title: '$_network airtime',
+      subtitle: phone,
+      amount: a,
+      currency: currencyForCountry(_country.name),
+      details: {'Network': _network, 'Phone number': phone, 'Country': _country.name},
+    );
   }
 
   // ---------- Build ----------

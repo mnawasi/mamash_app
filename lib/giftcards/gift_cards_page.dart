@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import '../models/mamash_giftcard.dart';
 import 'giftcard_service.dart';
 import '../country_config.dart';
+import '../tx_pin.dart';
 import 'brand_giftcards.dart';
 
 class GiftCardsPage extends StatefulWidget {
@@ -85,6 +86,7 @@ class _GiftCardsPageState extends State<GiftCardsPage> {
       ),
     );
     if (ok != true) return;
+    if (!mounted || !await confirmTxPin(context)) return;
 
     setState(() => _busy = true);
     try {

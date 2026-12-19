@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase, PostgrestException;
 import 'country_config.dart';
 import 'mamash_db.dart';
+import 'receipt_page.dart';
+import 'tx_pin.dart';
 
 const _bg = Color(0xFF050A0D);
 const _panel = Color(0xFF0A1A1F);
@@ -105,6 +107,7 @@ class _FlightRequestPageState extends State<FlightRequestPage> {
     final digits = _phone.text.replaceAll(RegExp(r'[^0-9]'), '');
     if (digits.length < 7) return _msg('Enter a valid phone number');
 
+    if (!await confirmTxPin(context)) return;
     setState(() => _busy = true);
     try {
       final res = await Supabase.instance.client.rpc('book_flight', params: {
@@ -123,29 +126,25 @@ class _FlightRequestPageState extends State<FlightRequestPage> {
       });
       final ref = (res is Map ? res['reference'] : null) ?? '';
       if (!mounted) return;
-      await showDialog(
-        context: context,
-        builder: (_) => AlertDialog(
-          backgroundColor: _panel,
-          title: const Text('Flight booked', style: TextStyle(color: Colors.white)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Your booking reference', style: TextStyle(color: _muted)),
-              const SizedBox(height: 6),
-              SelectableText('$ref',
-                  style: const TextStyle(color: _green, fontSize: 26, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 12),
-              const Text(
-                'Payment was taken from your wallet. You can see this booking under My Flights, in Transaction History and in Notifications.',
-                style: TextStyle(color: Colors.white70, height: 1.4),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK')),
-          ],
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PaymentReceiptPage(data: {
+            'title': 'Flight booking',
+            'subtitle': '${widget.offer['airline'] ?? ''}',
+            'reference': '$ref',
+            'created_at': DateTime.now().toUtc().toIso8601String(),
+            'amount': widget.offer['total'],
+            'currency': widget.offer['currency'],
+            'status': 'success',
+            'details': {
+              'Route': '${widget.from} \u2192 ${widget.to}',
+              'Departure': _pretty(_ymd(widget.depart)),
+              if (widget.ret != null) 'Return': _pretty(_ymd(widget.ret!)),
+              'Cabin': widget.cabin,
+              'Passengers': _names.map((c) => c.text.trim()).join(', '),
+            },
+          }),
         ),
       );
       if (mounted) {

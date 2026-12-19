@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'confirm_sheet.dart';
+import 'pay_service.dart';
 import 'transaction_history_page.dart';
 import 'package:flutter/services.dart';
 import 'country_config.dart';
@@ -103,10 +104,21 @@ class _BettingPageState extends State<BettingPage> {
     if (ok == true) _fundWallet(id, amt, pay);
   }
 
-  // TODO: connect your existing betting wallet funding logic here.
-  // Available: _provider, userId, amount, pay.
-  void _fundWallet(String userId, int amount, int pay) {
-    _msg('Betting funding is not connected yet');
+  Future<void> _fundWallet(String userId, int amount, int pay) async {
+    final c = CountryConfig.current;
+    await payService(
+      context,
+      kind: 'betting',
+      title: 'Fund $_provider',
+      subtitle: 'User ID $userId',
+      amount: pay,
+      currency: c.currencyCode,
+      details: {
+        'Provider': _provider,
+        'User ID': userId,
+        'Funding amount': '${c.symbol}${_fmt(amount)}',
+      },
+    );
   }
 
   // ---------- Build ----------
