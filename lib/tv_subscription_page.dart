@@ -158,6 +158,42 @@ class _TvSubscriptionPageState extends State<TvSubscriptionPage> {
           {'name': pl[0], 'price': pl[1], 'duration': pl[2]},
       ];
 
+  // Original icons (no brand logos): a glyph per provider on a gradient tile.
+  IconData _glyph(String name) {
+    switch (name) {
+      case 'DStv':
+        return Icons.satellite_alt;
+      case 'GOtv':
+        return Icons.connected_tv;
+      case 'Startimes':
+        return Icons.stars_rounded;
+      case 'Sky':
+        return Icons.cloud_queue;
+      case 'Virgin Media':
+        return Icons.router;
+      case 'BT TV':
+        return Icons.settings_input_antenna;
+      case 'NOW':
+        return Icons.play_circle_fill;
+      case 'YouTube TV':
+        return Icons.smart_display;
+      case 'Sling':
+        return Icons.cell_tower;
+      case 'DirecTV':
+        return Icons.satellite;
+      case 'Hulu + Live':
+        return Icons.live_tv;
+      case 'Rogers':
+        return Icons.wifi_tethering;
+      case 'Bell':
+        return Icons.notifications_active;
+      case 'Telus':
+        return Icons.hub;
+      default:
+        return Icons.tv;
+    }
+  }
+
   String _priceLabel(String p) {
     final v = double.tryParse(p) ?? 0;
     final whole = v == v.roundToDouble();
@@ -354,12 +390,22 @@ class _TvSubscriptionPageState extends State<TvSubscriptionPage> {
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: Color(int.parse(provider['color']!)),
-                borderRadius: BorderRadius.circular(12),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(int.parse(provider['color']!)),
+                    Color(int.parse(provider['color']!)).withValues(alpha: 0.55),
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(14),
                 border: selected ? Border.all(color: _accentGreen, width: 2) : null,
+                boxShadow: selected
+                    ? [BoxShadow(color: _accentGreen.withValues(alpha: 0.35), blurRadius: 10)]
+                    : null,
               ),
               child: Center(
-                child: Text(provider['icon']!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
+                child: Icon(_glyph(provider['name']!), color: Colors.white, size: 26),
               ),
             ),
             const SizedBox(height: 6),
@@ -426,6 +472,16 @@ class _TvSubscriptionPageState extends State<TvSubscriptionPage> {
         ),
         child: Row(
           children: [
+            Container(
+              width: 36,
+              height: 36,
+              margin: const EdgeInsets.only(right: 12),
+              decoration: BoxDecoration(
+                color: (selected ? _accentGreen : Colors.white).withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(Icons.live_tv, color: selected ? _accentGreen : Colors.white54, size: 20),
+            ),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

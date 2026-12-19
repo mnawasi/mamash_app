@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
+import 'country_config.dart';
 import 'flight_booking_page.dart';
+import 'mamash_db.dart';
 
 class FlightPayPage extends StatefulWidget {
   const FlightPayPage({super.key});
@@ -14,26 +17,69 @@ class _FlightPayPageState extends State<FlightPayPage> {
   static const Color _green = Color(0xFF16C784);
 
   int _tripType = 0; // 0 one-way, 1 round trip
-  String _from = 'Katsina (DKA)';
-  String _to = 'Lagos (LOS)';
+  String _from = '';
+  String _to = '';
+  bool _hasHome = false;
   DateTime? _depart;
   DateTime? _return;
   int _adults = 1;
   int _children = 0;
   String _cabin = 'Economy';
 
-  static const _cities = [
-    'Katsina (DKA)',
-    'Kano (KAN)',
-    'Kaduna (KAD)',
-    'Abuja (ABV)',
-    'Lagos (LOS)',
-    'Port Harcourt (PHC)',
-    'Accra (ACC)',
-    'Dubai (DXB)',
-    'Jeddah (JED)',
-    'London (LHR)',
-  ];
+  List<String> _cities = [];
+  final Map<String, String> _cityCountry = {};
+
+  static const _capitals = {'Nigeria': 'ABV', 'Ghana': 'ACC', 'Canada': 'YOW', 'USA': 'IAD', 'England': 'LHR'};
+  static const _hubs = {'Nigeria': 'LOS', 'Ghana': 'KMS', 'Canada': 'YYZ', 'USA': 'JFK', 'England': 'MAN'};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCities();
+  }
+
+  String? _labelFor(String code) {
+    for (final c in _cities) {
+      if (c.endsWith('($code)')) return c;
+    }
+    return null;
+  }
+
+  String _codeOf(String label) => RegExp(r'\(([A-Z]{3})\)').firstMatch(label)?.group(1) ?? '';
+
+  // Loads the airports, then sets From = the user's own city and To = the capital
+  // of the user's country (or the main hub when the user already lives in the capital).
+  Future<void> _loadCities() async {
+    try {
+      final rows = await Supabase.instance.client.from('airports').select('code, city, country').order('city');
+      final user = await MamashDb.getUser();
+      final country = CountryConfig.fromName(user['country'] as String?).name;
+      final list = <String>[];
+      for (final r in rows) {
+        final label = '${r['city']} (${r['code']})';
+        list.add(label);
+        _cityCountry[label] = '${r['country']}';
+      }
+      list.sort((a, b) {
+        final ia = _cityCountry[a] == country ? 0 : 1;
+        final ib = _cityCountry[b] == country ? 0 : 1;
+        return ia != ib ? ia - ib : a.compareTo(b);
+      });
+      _cities = list;
+      final home = user['homeAirport'] as String?;
+      final cap = _capitals[country];
+      final hub = _hubs[country];
+      final toCode = (home != null && home == cap) ? hub : cap;
+      if (!mounted) return;
+      setState(() {
+        _hasHome = home != null && home.isNotEmpty;
+        final f = home == null ? null : _labelFor(home);
+        if (f != null) _from = f;
+        final t = toCode == null ? null : _labelFor(toCode);
+        if (t != null) _to = t;
+      });
+    } catch (_) {}
+  }
 
   String _fmt(DateTime? d) {
     if (d == null) return 'Select date';
@@ -70,21 +116,20 @@ class _FlightPayPageState extends State<FlightPayPage> {
   Future<void> _pickCity(bool isFrom) async {
     final choice = await showModalBottomSheet<String>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: _panel,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (_) => ListView(
-        shrinkWrap: true,
-        children: _cities
-            .map((c) => ListTile(
-                  leading: const Icon(Icons.location_on_outlined, color: _green),
-                  title: Text(c, style: const TextStyle(color: Colors.white)),
-                  onTap: () => Navigator.pop(context, c),
-                ))
-            .toList(),
-      ),
+      builder: (_) => _CityPicker(cities: _cities, countries: _cityCountry),
     );
     if (choice == null) return;
     setState(() => isFrom ? _from = choice : _to = choice);
+    // The first city you pick as "From" is remembered as the city you live in.
+    if (isFrom && !_hasHome) {
+      _hasHome = true;
+      try {
+        await MamashDb.mergeUser({'homeAirport': _codeOf(choice)});
+      } catch (_) {}
+    }
   }
 
   void _swap() => setState(() {
@@ -94,6 +139,10 @@ class _FlightPayPageState extends State<FlightPayPage> {
       });
 
   void _search() {
+    if (_from.isEmpty || _to.isEmpty) {
+      _msg('Choose where you are flying from and to');
+      return;
+    }
     if (_from == _to) {
       _msg('Origin and destination must be different');
       return;
@@ -109,7 +158,7 @@ class _FlightPayPageState extends State<FlightPayPage> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => FlightRequestPage(
+        builder: (_) => FlightResultsPage(
           tripType: _tripType,
           from: _from,
           to: _to,
@@ -432,4 +481,68 @@ class _FlightPayPageState extends State<FlightPayPage> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _green.withValues(alpha: 0.25)),
       );
+}
+
+class _CityPicker extends StatefulWidget {
+  final List<String> cities;
+  final Map<String, String> countries;
+  const _CityPicker({required this.cities, required this.countries});
+
+  @override
+  State<_CityPicker> createState() => _CityPickerState();
+}
+
+class _CityPickerState extends State<_CityPicker> {
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final list = widget.cities
+        .where((c) => _q.isEmpty || c.toLowerCase().contains(_q) || (widget.countries[c] ?? '').toLowerCase().contains(_q))
+        .toList();
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        child: SizedBox(
+          height: MediaQuery.of(context).size.height * 0.7,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: TextField(
+                  autofocus: false,
+                  style: const TextStyle(color: Colors.white),
+                  onChanged: (v) => setState(() => _q = v.trim().toLowerCase()),
+                  decoration: InputDecoration(
+                    hintText: 'Search city, code or country',
+                    hintStyle: const TextStyle(color: Colors.white38),
+                    prefixIcon: const Icon(Icons.search, color: Colors.white54),
+                    filled: true,
+                    fillColor: const Color(0xFF0F1B1F),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: list.isEmpty
+                    ? const Center(child: Text('No city found', style: TextStyle(color: Colors.white54)))
+                    : ListView.builder(
+                        itemCount: list.length,
+                        itemBuilder: (_, i) {
+                          final c = list[i];
+                          return ListTile(
+                            leading: const Icon(Icons.flight_takeoff, color: Color(0xFF16C784)),
+                            title: Text(c, style: const TextStyle(color: Colors.white)),
+                            subtitle: Text(widget.countries[c] ?? '', style: const TextStyle(color: Colors.white54, fontSize: 12)),
+                            onTap: () => Navigator.pop(context, c),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

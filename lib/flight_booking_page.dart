@@ -1,7 +1,7 @@
-import 'dart:math';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase, PostgrestException;
+import 'country_config.dart';
+import 'mamash_db.dart';
 
 const _bg = Color(0xFF050A0D);
 const _panel = Color(0xFF0A1A1F);
@@ -28,8 +28,10 @@ class FlightRequestPage extends StatefulWidget {
   final int adults;
   final int children;
   final String cabin;
+  final Map<String, dynamic> offer;
   const FlightRequestPage({
     super.key,
+    required this.offer,
     required this.tripType,
     required this.from,
     required this.to,
@@ -68,11 +70,8 @@ class _FlightRequestPageState extends State<FlightRequestPage> {
   }
 
   Future<void> _prefill() async {
-    final u = FirebaseAuth.instance.currentUser;
-    if (u == null) return;
     try {
-      final d = await FirebaseFirestore.instance.collection('users').doc(u.uid).get();
-      final m = d.data() ?? {};
+      final m = await MamashDb.getUser();
       final name = (m['fullName'] ?? '').toString();
       final ph = (m['phoneNumber'] ?? '').toString();
       if (!mounted) return;
@@ -86,9 +85,19 @@ class _FlightRequestPageState extends State<FlightRequestPage> {
   void _msg(String t) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
 
+  String _money(num v) {
+    final fixed = v.toStringAsFixed(v == v.roundToDouble() ? 0 : 2);
+    final parts = fixed.split('.');
+    final s = parts[0];
+    final b = StringBuffer();
+    for (int i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+      b.write(s[i]);
+    }
+    return parts.length > 1 ? '$b.${parts[1]}' : b.toString();
+  }
+
   Future<void> _submit() async {
-    final u = FirebaseAuth.instance.currentUser;
-    if (u == null) return _msg('Please log in again');
     final names = _names.map((c) => c.text.trim()).toList();
     for (final n in names) {
       if (n.length < 3) return _msg('Enter every traveller\'s full name as on the passport');
@@ -96,50 +105,40 @@ class _FlightRequestPageState extends State<FlightRequestPage> {
     final digits = _phone.text.replaceAll(RegExp(r'[^0-9]'), '');
     if (digits.length < 7) return _msg('Enter a valid phone number');
 
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    final r = Random.secure();
-    final ref = 'MF-${List.generate(6, (_) => chars[r.nextInt(chars.length)]).join()}';
-
     setState(() => _busy = true);
     try {
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(u.uid)
-          .collection('flightRequests')
-          .doc(ref)
-          .set({
-        'reference': ref,
-        'tripType': widget.tripType == 1 ? 'Round trip' : 'One-way',
-        'from': widget.from,
-        'to': widget.to,
-        'departDate': _ymd(widget.depart),
-        'returnDate': widget.ret == null ? '' : _ymd(widget.ret!),
-        'adults': widget.adults,
-        'children': widget.children,
-        'cabin': widget.cabin,
-        'passengers': names,
-        'phone': _phone.text.trim(),
-        'note': _note.text.trim(),
-        'status': 'pending',
-        'createdAt': FieldValue.serverTimestamp(),
+      final res = await Supabase.instance.client.rpc('book_flight', params: {
+        'p_from': widget.offer['from'],
+        'p_to': widget.offer['to'],
+        'p_date': _ymd(widget.depart),
+        'p_return': widget.ret == null ? null : _ymd(widget.ret!),
+        'p_n': widget.offer['n'],
+        'p_cabin': widget.cabin,
+        'p_adults': widget.adults,
+        'p_children': widget.children,
+        'p_trip': widget.tripType,
+        'p_passengers': names,
+        'p_phone': _phone.text.trim(),
+        'p_note': _note.text.trim(),
       });
+      final ref = (res is Map ? res['reference'] : null) ?? '';
       if (!mounted) return;
       await showDialog(
         context: context,
         builder: (_) => AlertDialog(
           backgroundColor: _panel,
-          title: const Text('Request received', style: TextStyle(color: Colors.white)),
+          title: const Text('Flight booked', style: TextStyle(color: Colors.white)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text('Your booking reference', style: TextStyle(color: _muted)),
               const SizedBox(height: 6),
-              SelectableText(ref,
+              SelectableText('$ref',
                   style: const TextStyle(color: _green, fontSize: 26, fontWeight: FontWeight.w800)),
               const SizedBox(height: 12),
               const Text(
-                'We will confirm the fare and availability, then send you the payment details. You can follow the status under My Flights.',
+                'Payment was taken from your wallet. You can see this booking under My Flights, in Transaction History and in Notifications.',
                 style: TextStyle(color: Colors.white70, height: 1.4),
               ),
             ],
@@ -149,9 +148,14 @@ class _FlightRequestPageState extends State<FlightRequestPage> {
           ],
         ),
       );
-      if (mounted) Navigator.pop(context);
-    } catch (e) {
-      if (mounted) _msg('Could not send your request: $e');
+      if (mounted) {
+        Navigator.pop(context);
+        Navigator.pop(context);
+      }
+    } on PostgrestException catch (e) {
+      if (mounted) _msg(e.message);
+    } catch (_) {
+      if (mounted) _msg('Could not book. Check your connection and try again.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -199,6 +203,9 @@ class _FlightRequestPageState extends State<FlightRequestPage> {
                     style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
                 Text('$trip • ${widget.cabin} • $pax', style: const TextStyle(color: _muted)),
+                const SizedBox(height: 4),
+                Text('${widget.offer['airline']}  •  ${widget.offer['dep']} → ${widget.offer['arr']}',
+                    style: const TextStyle(color: Colors.white70)),
                 const SizedBox(height: 4),
                 Text(
                   'Depart ${_pretty(_ymd(widget.depart))}'
@@ -253,14 +260,220 @@ class _FlightRequestPageState extends State<FlightRequestPage> {
               child: _busy
                   ? const SizedBox(
                       width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.black))
-                  : const Text('Send booking request',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  : Text('Pay ${_sym(widget.offer['currency'])}${_money((widget.offer['total'] as num?) ?? 0)}',
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
             ),
           ),
           const SizedBox(height: 10),
-          const Text('No payment is taken now. We confirm the fare first.',
+          const Text('The fare is taken from your wallet when you tap Pay.',
               textAlign: TextAlign.center, style: TextStyle(color: _muted, fontSize: 12.5)),
         ],
+      ),
+    );
+  }
+}
+
+String _sym(dynamic code) {
+  final c = '${code ?? ''}'.toUpperCase();
+  for (final k in CountryConfig.all) {
+    if (k.currencyCode == c) return k.symbol;
+  }
+  return c == 'EUR' ? '\u20ac' : '$c ';
+}
+
+String _fmtMoney(num v) {
+  final fixed = v.toStringAsFixed(v == v.roundToDouble() ? 0 : 2);
+  final parts = fixed.split('.');
+  final s = parts[0];
+  final b = StringBuffer();
+  for (int i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+    b.write(s[i]);
+  }
+  return parts.length > 1 ? '$b.${parts[1]}' : b.toString();
+}
+
+String _duration(int mins) => '${mins ~/ 60}h ${(mins % 60).toString().padLeft(2, '0')}m';
+
+class FlightResultsPage extends StatefulWidget {
+  final int tripType;
+  final String from;
+  final String to;
+  final DateTime depart;
+  final DateTime? ret;
+  final int adults;
+  final int children;
+  final String cabin;
+  const FlightResultsPage({
+    super.key,
+    required this.tripType,
+    required this.from,
+    required this.to,
+    required this.depart,
+    required this.ret,
+    required this.adults,
+    required this.children,
+    required this.cabin,
+  });
+
+  @override
+  State<FlightResultsPage> createState() => _FlightResultsPageState();
+}
+
+class _FlightResultsPageState extends State<FlightResultsPage> {
+  late Future<List<Map<String, dynamic>>> _future = _load();
+
+  String _code(String s) => RegExp(r'\(([A-Z]{3})\)').firstMatch(s)?.group(1) ?? s;
+
+  Future<List<Map<String, dynamic>>> _load() async {
+    final r = await Supabase.instance.client.rpc('search_flights', params: {
+      'p_from': _code(widget.from),
+      'p_to': _code(widget.to),
+      'p_date': _ymd(widget.depart),
+      'p_cabin': widget.cabin,
+      'p_adults': widget.adults,
+      'p_children': widget.children,
+      'p_trip': widget.tripType,
+    });
+    return [for (final e in (r as List)) Map<String, dynamic>.from(e as Map)];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: _bg,
+      appBar: AppBar(
+        backgroundColor: _bg,
+        elevation: 0,
+        iconTheme: const IconThemeData(color: Colors.white),
+        title: const Text('Available flights',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '${widget.from}  →  ${widget.to}\n${_pretty(_ymd(widget.depart))}'
+                '${widget.ret != null ? '  •  Return ${_pretty(_ymd(widget.ret!))}' : ''}  •  ${widget.cabin}',
+                style: const TextStyle(color: _muted, height: 1.4),
+              ),
+            ),
+          ),
+          Expanded(
+            child: FutureBuilder<List<Map<String, dynamic>>>(
+              future: _future,
+              builder: (context, snap) {
+                if (snap.connectionState != ConnectionState.done) {
+                  return const Center(child: CircularProgressIndicator(color: _green));
+                }
+                if (snap.hasError) {
+                  final e = snap.error;
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(e is PostgrestException ? e.message : 'Could not search flights. Please try again.',
+                          textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
+                    ),
+                  );
+                }
+                final list = snap.data ?? [];
+                if (list.isEmpty) {
+                  return const Center(
+                      child: Text('No flights found for this route', style: TextStyle(color: _muted)));
+                }
+                return ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                  itemCount: list.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 12),
+                  itemBuilder: (_, i) => _card(list[i]),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _card(Map<String, dynamic> o) {
+    return GestureDetector(
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => FlightRequestPage(
+            offer: o,
+            tripType: widget.tripType,
+            from: widget.from,
+            to: widget.to,
+            depart: widget.depart,
+            ret: widget.ret,
+            adults: widget.adults,
+            children: widget.children,
+            cabin: widget.cabin,
+          ),
+        ),
+      ),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: _panel,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFF1B2A44)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.flight, color: _green, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text('${o['airline']}',
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15)),
+                ),
+                Text('${_sym(o['currency'])}${_fmtMoney((o['total'] as num?) ?? 0)}',
+                    style: const TextStyle(color: _green, fontWeight: FontWeight.w800, fontSize: 18)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${o['dep']}',
+                        style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
+                    Text('${o['from']}', style: const TextStyle(color: _muted)),
+                  ],
+                ),
+                Expanded(
+                  child: Column(
+                    children: [
+                      Text(_duration((o['mins'] as num?)?.toInt() ?? 0),
+                          style: const TextStyle(color: _muted, fontSize: 12)),
+                      const Divider(color: Colors.white24, indent: 10, endIndent: 10),
+                      const Text('Direct', style: TextStyle(color: _muted, fontSize: 12)),
+                    ],
+                  ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text('${o['arr']}',
+                        style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
+                    Text('${o['to']}', style: const TextStyle(color: _muted)),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(widget.tripType == 1 ? 'Round-trip total for all travellers' : 'Total for all travellers',
+                style: const TextStyle(color: _muted, fontSize: 12)),
+          ],
+        ),
       ),
     );
   }
@@ -269,22 +482,9 @@ class _FlightRequestPageState extends State<FlightRequestPage> {
 class MyFlightsPage extends StatelessWidget {
   const MyFlightsPage({super.key});
 
-  Color _statusColor(String s) {
-    switch (s) {
-      case 'confirmed':
-      case 'ticketed':
-        return _green;
-      case 'rejected':
-      case 'cancelled':
-        return const Color(0xFFFF5A67);
-      default:
-        return const Color(0xFFFFB23E);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    final u = FirebaseAuth.instance.currentUser;
+    final uid = MamashDb.uid;
     return Scaffold(
       backgroundColor: _bg,
       appBar: AppBar(
@@ -294,15 +494,14 @@ class MyFlightsPage extends StatelessWidget {
         title: const Text('My Flights',
             style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
       ),
-      body: u == null
+      body: uid == null
           ? const Center(child: Text('Please log in', style: TextStyle(color: Colors.white70)))
-          : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: FirebaseFirestore.instance
-                  .collection('users')
-                  .doc(u.uid)
-                  .collection('flightRequests')
-                  .orderBy('createdAt', descending: true)
-                  .snapshots(),
+          : StreamBuilder<List<Map<String, dynamic>>>(
+              stream: Supabase.instance.client
+                  .from('flight_bookings')
+                  .stream(primaryKey: ['id'])
+                  .eq('user_id', uid)
+                  .order('created_at', ascending: false),
               builder: (context, snap) {
                 if (snap.hasError) {
                   return Center(
@@ -312,20 +511,17 @@ class MyFlightsPage extends StatelessWidget {
                 if (!snap.hasData) {
                   return const Center(child: CircularProgressIndicator(color: _green));
                 }
-                final docs = snap.data!.docs;
+                final docs = snap.data!;
                 if (docs.isEmpty) {
-                  return const Center(
-                      child: Text('No flight requests yet', style: TextStyle(color: _muted)));
+                  return const Center(child: Text('No flights booked yet', style: TextStyle(color: _muted)));
                 }
                 return ListView.separated(
                   padding: const EdgeInsets.all(16),
                   itemCount: docs.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 12),
                   itemBuilder: (_, i) {
-                    final d = docs[i].data();
-                    final status = (d['status'] ?? 'pending').toString();
-                    final color = _statusColor(status);
-                    final ret = (d['returnDate'] ?? '').toString();
+                    final d = docs[i];
+                    final ret = (d['return_date'] ?? '').toString();
                     return Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
@@ -346,23 +542,26 @@ class MyFlightsPage extends StatelessWidget {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: color.withValues(alpha: 0.15),
+                                  color: _green.withValues(alpha: 0.15),
                                   borderRadius: BorderRadius.circular(20),
                                 ),
-                                child: Text(status.toUpperCase(),
-                                    style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w800)),
+                                child: Text('${d['status'] ?? 'confirmed'}'.toUpperCase(),
+                                    style: const TextStyle(color: _green, fontSize: 11.5, fontWeight: FontWeight.w800)),
                               ),
                             ],
                           ),
                           const SizedBox(height: 8),
-                          Text('${d['from']}  →  ${d['to']}',
+                          Text('${d['from_city']} (${d['from_code']})  →  ${d['to_city']} (${d['to_code']})',
                               style: const TextStyle(color: Colors.white, fontSize: 15)),
                           const SizedBox(height: 4),
                           Text(
-                            '${d['tripType']} • ${d['cabin']} • ${_pretty((d['departDate'] ?? '').toString())}'
+                            '${d['trip_type']} • ${d['cabin']} • ${_pretty((d['depart_date'] ?? '').toString())}'
                             '${ret.isNotEmpty ? ' → ${_pretty(ret)}' : ''}',
                             style: const TextStyle(color: _muted, fontSize: 13),
                           ),
+                          const SizedBox(height: 4),
+                          Text('${d['airline']}  •  ${d['dep_time']} → ${d['arr_time']}  •  ${_sym(d['currency'])}${_fmtMoney((d['amount'] as num?) ?? 0)}',
+                              style: const TextStyle(color: _muted, fontSize: 13)),
                         ],
                       ),
                     );
