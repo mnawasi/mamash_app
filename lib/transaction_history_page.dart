@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'receipt_page.dart';
 
 class TransactionHistoryPage extends StatefulWidget {
   const TransactionHistoryPage({super.key});
@@ -100,6 +101,7 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
         'amount': '${credit ? '+' : '-'}${_sym(r['currency']?.toString())}${_num(amt)}',
         'time': time,
         'type': credit ? 'credit' : 'debit',
+        'i': _rows.indexOf(r).toString(),
       });
     }
     return out;
@@ -264,7 +266,11 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
                   final isLast = entry.key == group.value.length - 1;
                   return Column(
                     children: [
-                      _transactionTile(entry.value),
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _open(entry.value),
+                        child: _transactionTile(entry.value),
+                      ),
                       if (!isLast) const Divider(color: Colors.white12, height: 1),
                     ],
                   );
@@ -275,6 +281,41 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
           ],
         );
       },
+    );
+  }
+
+  // Tapping a transaction opens its receipt. The server builds it (both parties for
+  // transfers); if that is not possible it is built from the row itself.
+  Future<void> _open(Map<String, String> tx) async {
+    final i = int.tryParse(tx['i'] ?? '');
+    if (i == null || i < 0 || i >= _rows.length) return;
+    final r = _rows[i];
+    final ref = '${r['reference'] ?? ''}';
+    Map<String, dynamic>? data;
+    if (ref.isNotEmpty) {
+      try {
+        final res = await Supabase.instance.client.rpc('get_receipt', params: {'p_ref': ref});
+        if (res is Map && res['ok'] == true) data = Map<String, dynamic>.from(res);
+      } catch (_) {}
+    }
+    data ??= {
+      'title': r['title'],
+      'subtitle': r['subtitle'],
+      'reference': ref.isEmpty ? '-' : ref,
+      'created_at': r['created_at'],
+      'amount': r['amount'],
+      'currency': r['currency'] ?? 'NGN',
+      'status': r['status'],
+      'details': {'Type': r['type'] == 'credit' ? 'Credit' : 'Debit'},
+    };
+    if (!mounted) return;
+    final Map<String, dynamic> d = data;
+    final transfer = d['kind'] == 'transfer';
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => transfer ? TransferReceiptPage(data: d) : PaymentReceiptPage(data: d),
+      ),
     );
   }
 
