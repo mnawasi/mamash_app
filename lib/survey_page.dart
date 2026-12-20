@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'finance/finance_common.dart';
+import 'finance/savings_common.dart' show configFor;
+import 'mamash_db.dart';
 
 class SurveyPage extends StatefulWidget {
   const SurveyPage({super.key});
@@ -25,6 +27,9 @@ class _SurveyPageState extends State<SurveyPage> {
 
   int _currentStep = 0;
   bool _submitting = false;
+  bool _checking = true;
+  bool _alreadyDone = false;
+  static const String _surveyId = 'feedback-1';
 
   final List<_SurveyQuestion> _questions = const [
     _SurveyQuestion('How would you rate your experience?', _QType.rating),
@@ -49,12 +54,45 @@ class _SurveyPageState extends State<SurveyPage> {
   final TextEditingController _feedbackController = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    _checkDone();
+  }
+
+  Future<void> _checkDone() async {
+    try {
+      final uid = MamashDb.uid;
+      if (uid != null) {
+        final r = await Supabase.instance.client
+            .from('survey_responses')
+            .select('id')
+            .eq('user_id', uid)
+            .eq('survey_id', _surveyId)
+            .limit(1);
+        _alreadyDone = (r as List).isNotEmpty;
+      }
+    } catch (_) {}
+    if (mounted) setState(() => _checking = false);
+  }
+
+  bool get _stepAnswered {
+    final q = _questions[_currentStep];
+    if (q.type == _QType.text) return true;
+    final a = _answers[_currentStep];
+    return a != null && '$a'.isNotEmpty && a != 0;
+  }
+
+  @override
   void dispose() {
     _feedbackController.dispose();
     super.dispose();
   }
 
   void _goNext() async {
+    if (!_stepAnswered) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please choose an answer')));
+      return;
+    }
     if (_currentStep < _totalSteps - 1) {
       setState(() => _currentStep++);
     } else {
@@ -65,25 +103,31 @@ class _SurveyPageState extends State<SurveyPage> {
   Future<void> _submitSurvey() async {
     setState(() => _submitting = true);
     try {
-      final uid = FirebaseAuth.instance.currentUser?.uid;
-      if (uid == null) throw Exception('Not signed in');
-
-      await FirebaseFirestore.instance.collection('survey_responses').add({
-        'userId': uid,
-        'answers': _answers.map((k, v) => MapEntry(k.toString(), v)),
-        'submittedAt': FieldValue.serverTimestamp(),
+      final cfg = await financeCountry();
+      final r = await Supabase.instance.client.rpc('submit_survey', params: {
+        'p_survey': _surveyId,
+        'p_answers': _answers.map((k, v) => MapEntry(k.toString(), v)),
+        'p_currency': cfg.currencyCode,
       });
-
-      // TODO: trigger your survey rewards backend here
-      // e.g. await FirebaseFunctions.instance
-      //     .httpsCallable('grantSurveyReward')
-      //     .call({'userId': uid});
+      if (mounted && r is Map) {
+        final amt = (r['reward'] as num?) ?? 0;
+        final sym = configFor('${r['currency']}').symbol;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(amt > 0
+              ? 'Thank you! $sym${money(amt)} has been added to your wallet.'
+              : 'Thank you for your feedback!'),
+        ));
+      }
 
       if (mounted) Navigator.pop(context, true);
-    } catch (e) {
+    } on PostgrestException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Submission failed: $e')),
+          const SnackBar(content: Text('Submission failed. Check your connection.')),
         );
       }
     } finally {
@@ -99,16 +143,41 @@ class _SurveyPageState extends State<SurveyPage> {
         child: Column(
           children: [
             _buildHeader(),
-            _buildProgressBar(),
-            Expanded(
-              child: SingleChildScrollView(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: _buildQuestionCard(),
+            if (_checking)
+              const Expanded(child: Center(child: CircularProgressIndicator(color: _accentGreen)))
+            else if (_alreadyDone)
+              const Expanded(
+                child: Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.check_circle, color: _accentGreen, size: 56),
+                        SizedBox(height: 14),
+                        Text('You have completed this survey',
+                            style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
+                        SizedBox(height: 8),
+                        Text('Thank you! We will let you know when a new one is ready.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: Colors.white54, fontSize: 13.5, height: 1.4)),
+                      ],
+                    ),
+                  ),
+                ),
+              )
+            else ...[
+              _buildProgressBar(),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: _buildQuestionCard(),
+                  ),
                 ),
               ),
-            ),
-            _buildNextButton(),
+              _buildNextButton(),
+            ],
           ],
         ),
       ),
