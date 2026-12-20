@@ -1,6 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'confirm_sheet.dart';
 import 'package:flutter/services.dart';
+import 'finance/savings_common.dart' show configFor, kWalletCodes, walletStream;
+import 'receipt_page.dart';
+import 'tx_pin.dart';
 
 class ConvertPage extends StatefulWidget {
   const ConvertPage({super.key});
@@ -14,29 +19,32 @@ class _Ccy {
   final String name;
   final String flag;
   final String symbol;
-  final double ngnPerUnit; // sample indicative rate (how many naira one unit is worth)
-  const _Ccy(this.code, this.name, this.flag, this.symbol, this.ngnPerUnit);
+  const _Ccy(this.code, this.name, this.flag, this.symbol);
 }
 
 class _ConvertPageState extends State<ConvertPage> {
-  // Sample rates. Replace with a live rate source before launch.
-  static const _currencies = [
-    _Ccy('NGN', 'Nigerian Naira', '\u{1F1F3}\u{1F1EC}', '\u20a6', 1),
-    _Ccy('USD', 'US Dollar', '\u{1F1FA}\u{1F1F8}', '\$', 1450),
-    _Ccy('GBP', 'British Pound', '\u{1F1EC}\u{1F1E7}', '\u00a3', 1850),
-    _Ccy('GHS', 'Ghanaian Cedi', '\u{1F1EC}\u{1F1ED}', 'GH\u20b5', 95),
-  ];
-
-  // Placeholder wallet balances. Connect these to your real wallet data.
-  static const Map<String, double> _balances = {
-    'NGN': 0.00,
-    'USD': 0.00,
-    'GBP': 0.00,
-    'GHS': 0.00,
+  static const Map<String, String> _names = {
+    'NGN': 'Nigerian Naira',
+    'GHS': 'Ghanaian Cedi',
+    'CAD': 'Canadian Dollar',
+    'USD': 'US Dollar',
+    'GBP': 'British Pound',
   };
 
-  // Conversion fee in percent. 0 means free.
-  static const double _feePercent = 0;
+  static final List<_Ccy> _currencies = [
+    for (final code in kWalletCodes)
+      _Ccy(code, _names[code] ?? code, configFor(code).flag, configFor(code).symbol),
+  ];
+
+  // Live wallet balances and live exchange rates, both from Supabase.
+  Map<String, double> _balances = {};
+  Map<String, double> _perUsd = {};
+  DateTime? _ratesAt;
+  double _feePercent = 0;
+  bool _loadingRates = true;
+  bool _busy = false;
+  StreamSubscription<Map<String, double>>? _walletSub;
+  Timer? _timer;
 
   static const Color _bg = Color(0xFF03110F);
   static const Color _panel = Color(0xFF08201D);
@@ -48,15 +56,62 @@ class _ConvertPageState extends State<ConvertPage> {
   final _amount = TextEditingController();
 
   double get _fromAmount => double.tryParse(_amount.text.trim()) ?? 0;
-  double get _rate => _from.ngnPerUnit / _to.ngnPerUnit; // 1 FROM = _rate TO
+  bool get _hasRate => (_perUsd[_from.code] ?? 0) > 0 && (_perUsd[_to.code] ?? 0) > 0;
+  double get _rate => _hasRate ? _perUsd[_to.code]! / _perUsd[_from.code]! : 0; // 1 FROM = _rate TO
   double get _fee => _fromAmount * _feePercent / 100;
   double get _toAmount => (_fromAmount - _fee) * _rate;
   double get _balance => _balances[_from.code] ?? 0;
 
   @override
+  void initState() {
+    super.initState();
+    _walletSub = walletStream().listen((w) {
+      if (mounted) setState(() => _balances = w);
+    }, onError: (_) {});
+    _loadRates();
+    _timer = Timer.periodic(const Duration(minutes: 5), (_) => _loadRates());
+  }
+
+  @override
   void dispose() {
+    _walletSub?.cancel();
+    _timer?.cancel();
     _amount.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadRates() async {
+    try {
+      final r = await Supabase.instance.client.rpc('get_fx_rates');
+      if (r is Map && r['ok'] == true) {
+        final m = <String, double>{};
+        final raw = r['rates'];
+        if (raw is Map) {
+          raw.forEach((k, v) {
+            final d = v is num ? v.toDouble() : double.tryParse('$v');
+            if (d != null && d > 0) m['$k'.toUpperCase()] = d;
+          });
+        }
+        if (mounted) {
+          setState(() {
+            _perUsd = m;
+            _ratesAt = DateTime.tryParse('${r['updated_at'] ?? ''}')?.toLocal();
+            _feePercent = (r['fee_percent'] as num?)?.toDouble() ?? 0;
+          });
+        }
+      }
+    } catch (_) {}
+    if (mounted) setState(() => _loadingRates = false);
+  }
+
+  String get _ratesAge {
+    final t = _ratesAt;
+    if (t == null) return '';
+    final d = DateTime.now().difference(t);
+    if (d.inMinutes < 2) return 'Updated just now';
+    if (d.inMinutes < 60) return 'Updated ${d.inMinutes} min ago';
+    if (d.inHours < 24) return 'Updated ${d.inHours} h ago';
+    return 'Updated ${d.inDays} d ago';
   }
 
   void _msg(String t) {
@@ -115,7 +170,9 @@ class _ConvertPageState extends State<ConvertPage> {
   Future<void> _continue() async {
     final amt = _fromAmount;
     if (amt <= 0) return _msg('Enter the amount you want to convert');
+    if (!_hasRate) return _msg('Live rates are not available right now. Please try again shortly.');
     if (amt > _balance) return _msg('Not enough ${_from.code} in your wallet');
+    if (_toAmount < 0.01) return _msg('That amount is too small to convert');
 
     final ok = await showConfirmSheet(
       context,
@@ -131,11 +188,38 @@ class _ConvertPageState extends State<ConvertPage> {
     if (ok == true) _convert();
   }
 
-  // TODO: connect real conversion here. It must run on your server (for example a
-  // Cloud Function) that checks the balance, applies the rate and fee, and debits one wallet
-  // and credits the other in a single step. The app must not change balances itself.
-  void _convert() {
-    _msg('Conversion is not connected yet');
+  // The server checks the PIN and the balance, takes the live rate and moves the money
+  // between the two wallets in one step. The app never changes balances itself.
+  Future<void> _convert() async {
+    if (_busy) return;
+    final pin = await askTxPin(context);
+    if (pin == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final res = await Supabase.instance.client.rpc('convert_currency', params: {
+        'p_from': _from.code,
+        'p_to': _to.code,
+        'p_amount': _fromAmount,
+        'p_pin': pin,
+      });
+      if (!mounted) return;
+      if (res is Map && res['ok'] == true) {
+        _amount.clear();
+        setState(() {});
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => PaymentReceiptPage(data: Map<String, dynamic>.from(res))),
+        );
+      } else {
+        _msg((res is Map ? res['error'] : null)?.toString() ?? 'Conversion failed');
+      }
+    } on PostgrestException catch (e) {
+      _msg(e.message);
+    } catch (_) {
+      _msg('Could not complete the conversion. Check your connection and try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -168,9 +252,9 @@ class _ConvertPageState extends State<ConvertPage> {
                 _convertButton(),
                 const SizedBox(height: 12),
                 const Center(
-                  child: Text('Rates are indicative. The final rate is shown before you confirm.',
+                  child: Text('Live market rates. The final rate is shown before you confirm.\nRates by Exchange Rate API (exchangerate-api.com)',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Color(0xFF8FB3B0), fontSize: 12.5)),
+                      style: TextStyle(color: Color(0xFF8FB3B0), fontSize: 12.5, height: 1.4)),
                 ),
               ],
             ),
@@ -388,13 +472,19 @@ class _ConvertPageState extends State<ConvertPage> {
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: _green.withValues(alpha: 0.5)),
                 ),
-                child: const Text('Indicative', style: TextStyle(color: _green, fontSize: 11)),
+                child: Text(_hasRate ? 'Live' : (_loadingRates ? 'Loading' : 'Offline'),
+                    style: const TextStyle(color: _green, fontSize: 11)),
               ),
               const SizedBox(width: 10),
-              Text('1 ${_from.code} \u2248 ${_to.symbol}${_money(_rate, decimals: _rate < 1 ? 6 : 2)}',
+              Text(_hasRate ? '1 ${_from.code} \u2248 ${_to.symbol}${_money(_rate, decimals: _rate < 1 ? 6 : 2)}' : '-',
                   style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
             ],
           ),
+          if (_ratesAge.isNotEmpty)
+            Align(
+              alignment: Alignment.centerRight,
+              child: Text(_ratesAge, style: const TextStyle(color: Color(0xFF7FA39C), fontSize: 11.5)),
+            ),
           const Divider(color: Colors.white12, height: 14),
           row('Fee', _feePercent == 0 ? 'Free' : '${_from.symbol}${_money(_fee)}'),
           const Divider(color: Colors.white12, height: 14),
@@ -406,7 +496,7 @@ class _ConvertPageState extends State<ConvertPage> {
 
   Widget _convertButton() {
     return GestureDetector(
-      onTap: _continue,
+      onTap: _busy ? null : _continue,
       child: Container(
         height: 58,
         decoration: BoxDecoration(
@@ -414,13 +504,15 @@ class _ConvertPageState extends State<ConvertPage> {
           gradient: const LinearGradient(colors: [Color(0xFF1FE5A0), Color(0xFF14C9A8)]),
           boxShadow: [BoxShadow(color: _green.withValues(alpha: 0.4), blurRadius: 16)],
         ),
-        child: const Row(
+        child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.swap_horiz, color: Color(0xFF04201A), size: 26),
-            SizedBox(width: 10),
-            Text('Convert', style: TextStyle(color: Color(0xFF04201A), fontSize: 20, fontWeight: FontWeight.w800)),
-          ],
+          children: _busy
+              ? const [SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 3, color: Color(0xFF04201A)))]
+              : const [
+                  Icon(Icons.swap_horiz, color: Color(0xFF04201A), size: 26),
+                  SizedBox(width: 10),
+                  Text('Convert', style: TextStyle(color: Color(0xFF04201A), fontSize: 20, fontWeight: FontWeight.w800)),
+                ],
         ),
       ),
     );
