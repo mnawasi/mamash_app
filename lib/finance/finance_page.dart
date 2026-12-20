@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'global_wallet_page.dart';
 import 'savings_common.dart' show Saving, savingsStream, walletStream;
+import '../saving_challenge/saving_challenge_page.dart';
 import 'goals_page.dart';
 import 'safebox_page.dart';
 import 'fixed_savings_page.dart';
@@ -92,7 +93,7 @@ class _FinancePageState extends State<FinancePage> {
       _mainWallet = _wallets[code] ?? 0;
       _safeBox = sum('safebox');
       _spendSave = sum('spendsave');
-      _total = sum('safebox') + sum('spendsave') + sum('fixed');
+      _total = sum('safebox') + sum('spendsave') + sum('fixed') + sum('challenge');
     });
   }
 
@@ -599,7 +600,7 @@ class _FinancePageState extends State<FinancePage> {
                   style: TextStyle(color: Color(0xFFD0E8DE), fontSize: 12.5)),
               const Spacer(),
               GestureDetector(
-                onTap: () => _goTo(const GoalsPage()),
+                onTap: () => _goTo(const SavingChallengePage()),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   decoration: BoxDecoration(
@@ -610,9 +611,9 @@ class _FinancePageState extends State<FinancePage> {
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.track_changes, color: Color(0xFF3A2A00), size: 22),
+                      Icon(Icons.emoji_events, color: Color(0xFF3A2A00), size: 22),
                       SizedBox(width: 8),
-                      Text('Create a savings goal',
+                      Text('Join the challenge',
                           style: TextStyle(color: Color(0xFF3A2A00), fontSize: 15, fontWeight: FontWeight.w800)),
                       SizedBox(width: 6),
                       Icon(Icons.chevron_right, color: Color(0xFF3A2A00), size: 20),
