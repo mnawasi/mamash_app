@@ -107,10 +107,12 @@ class _FlightRequestPageState extends State<FlightRequestPage> {
     final digits = _phone.text.replaceAll(RegExp(r'[^0-9]'), '');
     if (digits.length < 7) return _msg('Enter a valid phone number');
 
-    if (!await confirmTxPin(context)) return;
+    final pin = await askTxPin(context);
+    if (pin == null || !mounted) return;
     setState(() => _busy = true);
     try {
-      final res = await Supabase.instance.client.rpc('book_flight', params: {
+      final res = await Supabase.instance.client.rpc('pay_flight', params: {
+        'p_pin': pin,
         'p_from': widget.offer['from'],
         'p_to': widget.offer['to'],
         'p_date': _ymd(widget.depart),
@@ -124,28 +126,14 @@ class _FlightRequestPageState extends State<FlightRequestPage> {
         'p_phone': _phone.text.trim(),
         'p_note': _note.text.trim(),
       });
-      final ref = (res is Map ? res['reference'] : null) ?? '';
       if (!mounted) return;
+      if (res is! Map || res['ok'] != true) {
+        _msg((res is Map ? res['error'] : null)?.toString() ?? 'Booking failed');
+        return;
+      }
       await Navigator.push(
         context,
-        MaterialPageRoute(
-          builder: (_) => PaymentReceiptPage(data: {
-            'title': 'Flight booking',
-            'subtitle': '${widget.offer['airline'] ?? ''}',
-            'reference': '$ref',
-            'created_at': DateTime.now().toUtc().toIso8601String(),
-            'amount': widget.offer['total'],
-            'currency': widget.offer['currency'],
-            'status': 'success',
-            'details': {
-              'Route': '${widget.from} \u2192 ${widget.to}',
-              'Departure': _pretty(_ymd(widget.depart)),
-              if (widget.ret != null) 'Return': _pretty(_ymd(widget.ret!)),
-              'Cabin': widget.cabin,
-              'Passengers': _names.map((c) => c.text.trim()).join(', '),
-            },
-          }),
-        ),
+        MaterialPageRoute(builder: (_) => PaymentReceiptPage(data: Map<String, dynamic>.from(res))),
       );
       if (mounted) {
         Navigator.pop(context);
