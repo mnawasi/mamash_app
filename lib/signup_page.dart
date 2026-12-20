@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:mamash_app/main_shell.dart';
 import 'package:mamash_app/country_config.dart';
 import 'supabase_bridge.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 class SignupPage extends StatefulWidget {
   const SignupPage({super.key});
@@ -23,6 +24,7 @@ class _SignupState extends State<SignupPage> {
   static const String _brandTag = 'Pay'; // text in the green chip next to "Mamash"
 
   final _name = TextEditingController();
+  final _nick = TextEditingController();
   final _email = TextEditingController();
   final _phone = TextEditingController();
   final _password = TextEditingController();
@@ -43,6 +45,7 @@ class _SignupState extends State<SignupPage> {
   @override
   void dispose() {
     _name.dispose();
+    _nick.dispose();
     _email.dispose();
     _phone.dispose();
     _password.dispose();
@@ -101,12 +104,27 @@ class _SignupState extends State<SignupPage> {
     );
   }
 
+  /// True when nobody else uses this nickname as an invitation code.
+  Future<bool> _nickFree(String nick) async {
+    try {
+      final r = await Supabase.instance.client.rpc('nickname_available', params: {'p_nick': nick});
+      if (r == false) return false;
+    } catch (_) {}
+    try {
+      final s = await FirebaseFirestore.instance.collection('referralCodes').doc(nick).get();
+      if (s.exists) return false;
+    } catch (_) {}
+    return true;
+  }
+
   Future<void> _submit() async {
     final name = _name.text.trim();
+    final nick = _nick.text.trim().toUpperCase();
     final email = _email.text.trim();
     final digits = _phone.text.replaceAll(RegExp(r'[^0-9]'), '').replaceFirst(RegExp(r'^0+'), '');
 
     if (name.length < 2) return _msg('Enter your full name');
+    if (!RegExp(r'^[A-Z0-9]{4,12}$').hasMatch(nick)) return _msg('Nickname must be 4 to 12 letters or numbers, with no spaces');
     if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) return _msg('Enter a valid email address');
     if (_country == null) return _msg('Select your country');
     if (digits.length < 7 || digits.length > 11) return _msg('Enter a valid phone number');
@@ -126,6 +144,10 @@ class _SignupState extends State<SignupPage> {
     final fullPhone = '${c.dial}$digits';
     setState(() => _busy = true);
     try {
+      if (!await _nickFree(nick)) {
+        _msg('That nickname is already taken. Please choose another one.');
+        return;
+      }
       final cred = await FirebaseAuth.instance.createUserWithEmailAndPassword(email: email, password: _password.text);
       final user = cred.user!;
       await user.updateDisplayName(name);
@@ -143,8 +165,15 @@ class _SignupState extends State<SignupPage> {
         }
       }
 
-      // Every user gets an invitation code (first 6 characters of their id).
-      final myCode = (user.uid.length >= 6 ? user.uid.substring(0, 6) : user.uid).toUpperCase();
+      // The user's nickname is their invitation code.
+      var myCode = nick;
+      try {
+        final ex = await FirebaseFirestore.instance.collection('referralCodes').doc(myCode).get();
+        if (ex.exists && ex.data()?['uid'] != user.uid) {
+          myCode = (user.uid.length >= 6 ? user.uid.substring(0, 6) : user.uid).toUpperCase();
+          _msg('That nickname was just taken, so you were given the code $myCode.');
+        }
+      } catch (_) {}
       String? invitedBy;
       if (invite.isNotEmpty) {
         try {
@@ -183,6 +212,7 @@ class _SignupState extends State<SignupPage> {
           'accountNumber': account,
           'dollarAccountNumber': dollarAccount,
           'referralCode': myCode,
+          'nickname': myCode,
           if (invitedBy != null) ...{'invitedBy': invitedBy, 'invitedByCode': invite},
           'createdAt': FieldValue.serverTimestamp(),
         });
@@ -403,6 +433,8 @@ class _SignupState extends State<SignupPage> {
       child: Column(
         children: [
           _shell(Icons.person_outline, 'Full Name', _text(_name, 'Enter your full name', type: TextInputType.name, caps: TextCapitalization.words)),
+          _shell(Icons.alternate_email, 'Nickname (your invitation code)',
+              _text(_nick, 'Pick a nickname, 4-12 letters or numbers', caps: TextCapitalization.characters)),
           _shell(Icons.mail_outline, 'Email Address', _text(_email, 'Enter your email address', type: TextInputType.emailAddress)),
           _shell(
             Icons.phone_outlined,
