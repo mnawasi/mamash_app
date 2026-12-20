@@ -11,12 +11,13 @@ class SpendSavePage extends StatefulWidget {
 
 class _SpendSavePageState extends State<SpendSavePage> {
   static const Color _green2 = Color(0xFF22C55E);
-  static const _percents = [10, 15, 20, 50, 100];
+  static const _percents = [5, 10, 15, 20, 25, 50];
   final _svc = SavingsService();
   final _wallets = walletStream();
   final _savings = savingsStream();
   String _code = 'NGN';
-  int _percent = 10;
+  int _active = 0; // the percent that is switched on now (0 = off)
+  int _pick = 10; // the percent chosen on screen
   bool _busy = false;
 
   @override
@@ -25,46 +26,31 @@ class _SpendSavePageState extends State<SpendSavePage> {
     financeCountry().then((c) {
       if (mounted) setState(() => _code = c.currencyCode);
     });
+    loadSpendSavePercent().then((v) {
+      if (mounted) {
+        setState(() {
+          _active = v;
+          if (v > 0) _pick = v;
+        });
+      }
+    });
   }
 
   void _msg(String t) {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
   }
 
-  Future<void> _run(Future<Map<String, dynamic>> Function() job, String ok) async {
+  Future<void> _setPercent(int v) async {
     setState(() => _busy = true);
     try {
-      await job();
-      _msg(ok);
+      await _svc.setSpendSavePercent(v);
+      if (mounted) setState(() => _active = v);
+      _msg(v == 0 ? 'Auto-save is off' : 'Done. $v% of every payment will be saved.');
     } on SavingsException catch (e) {
       _msg(e.message);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-  }
-
-  double _preview(double wallet) => (wallet * _percent).floorToDouble() / 100;
-
-  Future<void> _move(double wallet) async {
-    final c = configFor(_code);
-    final amt = _preview(wallet);
-    if (amt < minFor(_code)) return _msg('Your ${c.currencyName} wallet is too low for $_percent%');
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        backgroundColor: FT.panel,
-        title: const Text('Move to Spend & Save?', style: TextStyle(color: Colors.white)),
-        content: Text(
-          '$_percent% of your wallet (${c.symbol}${money(amt)}) will be taken from your ${c.currencyName} wallet and put into Spend & Save.',
-          style: const TextStyle(color: Colors.white70, height: 1.5),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Move money', style: TextStyle(color: FT.green))),
-        ],
-      ),
-    );
-    if (ok == true) await _run(() => _svc.spendSaveMove(currency: _code, percent: _percent), 'Moved to Spend & Save');
   }
 
   Future<void> _withdraw(Saving s) async {
@@ -82,7 +68,16 @@ class _SpendSavePageState extends State<SpendSavePage> {
         ],
       ),
     );
-    if (ok == true) await _run(() => _svc.breakPlan(s.id), 'Money returned to your wallet');
+    if (ok != true) return;
+    setState(() => _busy = true);
+    try {
+      await _svc.breakPlan(s.id);
+      _msg('Money returned to your wallet');
+    } on SavingsException catch (e) {
+      _msg(e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -90,7 +85,7 @@ class _SpendSavePageState extends State<SpendSavePage> {
     final c = configFor(_code);
     return FinScaffold(
       title: 'Spend & Save',
-      subtitle: 'Set money aside from your wallet',
+      subtitle: 'Save a part of everything you spend',
       accent: _green2,
       children: [
         CurrencyChips(selected: _code, onChanged: (v) => setState(() => _code = v)),
@@ -129,6 +124,16 @@ class _SpendSavePageState extends State<SpendSavePage> {
                           const SizedBox(height: 4),
                           Text('${c.currencyName} wallet: ${c.symbol}${money(wallet)}',
                               style: const TextStyle(color: Color(0xFFBBF7D0), fontSize: 13)),
+                          const SizedBox(height: 10),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.25),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(_active == 0 ? 'Auto-save is off' : 'Auto-save is on: $_active% of every payment',
+                                style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                          ),
                         ],
                       ),
                     ),
@@ -136,40 +141,57 @@ class _SpendSavePageState extends State<SpendSavePage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('How much of your wallet?',
+                          const Text('How much of each payment?',
                               style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Each time you pay or send money, this part of that payment is moved from your wallet into Spend & Save.',
+                            style: TextStyle(color: Color(0xFFB5D4D0), fontSize: 13, height: 1.4),
+                          ),
                           const SizedBox(height: 12),
-                          Row(
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
                             children: _percents.map((p) {
-                              final sel = _percent == p;
-                              return Expanded(
-                                child: GestureDetector(
-                                  onTap: () => setState(() => _percent = p),
-                                  child: Container(
-                                    height: 48,
-                                    margin: const EdgeInsets.only(right: 8),
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(14),
-                                      color: sel ? _green2.withValues(alpha: 0.18) : FT.inner,
-                                      border: Border.all(color: sel ? _green2 : FT.line, width: sel ? 1.6 : 1),
-                                    ),
-                                    child: Center(
-                                      child: Text('$p%',
-                                          style: TextStyle(
-                                              color: sel ? _green2 : Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
-                                    ),
+                              final sel = _pick == p;
+                              return GestureDetector(
+                                onTap: () => setState(() => _pick = p),
+                                child: Container(
+                                  width: 72,
+                                  height: 46,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(14),
+                                    color: sel ? _green2.withValues(alpha: 0.18) : FT.inner,
+                                    border: Border.all(color: sel ? _green2 : FT.line, width: sel ? 1.6 : 1),
+                                  ),
+                                  child: Center(
+                                    child: Text('$p%',
+                                        style: TextStyle(
+                                            color: sel ? _green2 : Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
                                   ),
                                 ),
                               );
                             }).toList(),
                           ),
                           const SizedBox(height: 14),
-                          Text('$_percent% of your wallet is ${c.symbol}${money(_preview(wallet))}',
+                          Text('Example: pay ${c.symbol}${money(10000, decimals: 0)} and ${c.symbol}${money(10000 * _pick / 100)} is saved.',
                               style: const TextStyle(color: Color(0xFFD5E8E4), fontSize: 14)),
                         ],
                       ),
                     ),
-                    FinButton(label: 'Move $_percent% to Spend & Save', icon: Icons.south, busy: _busy, onTap: () => _move(wallet)),
+                    FinButton(
+                      label: _active == _pick ? 'Saving $_pick% of every payment' : 'Save $_pick% of every payment',
+                      icon: Icons.bolt,
+                      busy: _busy,
+                      onTap: _busy ? () {} : () => _setPercent(_pick),
+                    ),
+                    const SizedBox(height: 10),
+                    FinButton(
+                      label: 'Turn off auto-save',
+                      icon: Icons.power_settings_new,
+                      outline: true,
+                      onTap: (_active > 0 && !_busy) ? () => _setPercent(0) : () => _msg('Auto-save is already off'),
+                    ),
                     const SizedBox(height: 10),
                     FinButton(
                       label: 'Withdraw all',

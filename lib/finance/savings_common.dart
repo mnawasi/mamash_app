@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../country_config.dart';
+import '../mamash_db.dart';
 import 'finance_common.dart';
 
 const List<String> kWalletCodes = ['NGN', 'GHS', 'CAD', 'USD', 'GBP'];
@@ -22,17 +21,13 @@ String dateLabel(DateTime d) {
   return '${m[d.month - 1]} ${d.day}, ${d.year}';
 }
 
+/// Wallet balances by currency code, e.g. {'NGN': 20000, 'GHS': 1000}.
 Stream<Map<String, double>> walletStream() {
-  final uid = FirebaseAuth.instance.currentUser?.uid;
-  if (uid == null) return Stream.value(<String, double>{});
-  return FirebaseFirestore.instance.collection('users').doc(uid).snapshots().map((d) {
-    final w = d.data()?['wallets'];
+  return MamashDb.walletStream().map((w) {
     final out = <String, double>{};
-    if (w is Map) {
-      w.forEach((k, v) {
-        if (v is num) out['$k'] = v.toDouble();
-      });
-    }
+    w.forEach((k, v) {
+      if (v is num) out[k.toUpperCase()] = v.toDouble();
+    });
     return out;
   });
 }
@@ -57,31 +52,45 @@ class Saving {
     this.lockDays,
   });
 
-  factory Saving.fromDoc(QueryDocumentSnapshot<Map<String, dynamic>> d) {
-    final m = d.data();
-    DateTime? ts(dynamic v) => v is Timestamp ? v.toDate() : null;
+  factory Saving.fromRow(Map<String, dynamic> m) {
+    DateTime? ts(dynamic v) => v == null ? null : DateTime.tryParse('$v')?.toLocal();
     return Saving(
-      id: d.id,
-      type: (m['type'] ?? '') as String,
-      currency: (m['currency'] ?? 'NGN') as String,
-      status: (m['status'] ?? 'active') as String,
-      balance: ((m['balance'] as num?) ?? 0).toDouble(),
-      lockedUntil: ts(m['lockedUntil']),
-      createdAt: ts(m['createdAt']),
-      lockDays: (m['lockDays'] as num?)?.toInt(),
+      id: '${m['id']}',
+      type: '${m['type'] ?? ''}',
+      currency: '${m['currency'] ?? 'NGN'}',
+      status: '${m['status'] ?? 'active'}',
+      balance: ((m['balance'] as num?) ?? num.tryParse('${m['balance']}') ?? 0).toDouble(),
+      lockedUntil: ts(m['locked_until']),
+      createdAt: ts(m['created_at']),
+      lockDays: (m['lock_days'] as num?)?.toInt(),
     );
   }
 }
 
 Stream<List<Saving>> savingsStream() {
-  final uid = FirebaseAuth.instance.currentUser?.uid;
+  final uid = MamashDb.uid;
   if (uid == null) return Stream.value(<Saving>[]);
-  return FirebaseFirestore.instance
-      .collection('users')
-      .doc(uid)
-      .collection('savings')
-      .snapshots()
-      .map((s) => s.docs.map(Saving.fromDoc).toList());
+  return Supabase.instance.client
+      .from('savings')
+      .stream(primaryKey: ['id'])
+      .eq('user_id', uid)
+      .map((rows) => rows.map((r) => Saving.fromRow(Map<String, dynamic>.from(r))).toList());
+}
+
+/// The percent of every payment that goes into Spend & Save (0 = off).
+Future<int> loadSpendSavePercent() async {
+  final uid = MamashDb.uid;
+  if (uid == null) return 0;
+  try {
+    final r = await Supabase.instance.client
+        .from('savings_settings')
+        .select('percent')
+        .eq('user_id', uid)
+        .maybeSingle();
+    return ((r?['percent'] as num?) ?? 0).toInt();
+  } catch (_) {
+    return 0;
+  }
 }
 
 class SavingsException implements Exception {
@@ -91,15 +100,14 @@ class SavingsException implements Exception {
   String toString() => message;
 }
 
+/// All the money moves happen on the server (Postgres functions). The app only asks.
 class SavingsService {
-  final FirebaseFunctions _f = FirebaseFunctions.instance;
-
   Future<Map<String, dynamic>> _call(String name, Map<String, dynamic> data) async {
     try {
-      final r = await _f.httpsCallable(name).call(data);
-      return Map<String, dynamic>.from(r.data as Map);
-    } on FirebaseFunctionsException catch (e) {
-      throw SavingsException(e.message ?? 'Something went wrong. Please try again.');
+      final r = await Supabase.instance.client.rpc(name, params: data);
+      return r is Map ? Map<String, dynamic>.from(r) : <String, dynamic>{};
+    } on PostgrestException catch (e) {
+      throw SavingsException(e.message);
     } catch (_) {
       throw SavingsException('Could not reach the server. Check your connection.');
     }
@@ -112,18 +120,18 @@ class SavingsService {
     String? planId,
     int? lockDays,
   }) =>
-      _call('savingsDeposit', {
-        'type': type,
-        'currency': currency,
-        'amount': amount,
-        'planId': ?planId,
-        'lockDays': ?lockDays,
+      _call('savings_deposit', {
+        'p_type': type,
+        'p_currency': currency,
+        'p_amount': amount,
+        'p_plan': planId,
+        'p_lock_days': lockDays,
       });
 
-  Future<Map<String, dynamic>> breakPlan(String planId) => _call('savingsBreak', {'planId': planId});
+  Future<Map<String, dynamic>> breakPlan(String planId) => _call('savings_break', {'p_plan': planId});
 
-  Future<Map<String, dynamic>> spendSaveMove({required String currency, required int percent}) =>
-      _call('spendSaveMove', {'currency': currency, 'percent': percent});
+  Future<Map<String, dynamic>> setSpendSavePercent(int percent) =>
+      _call('set_spend_save_percent', {'p_percent': percent});
 }
 
 class CurrencyChips extends StatelessWidget {

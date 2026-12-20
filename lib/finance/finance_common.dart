@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import '../country_config.dart';
+import '../mamash_db.dart';
 
 class FT {
   static const Color bg = Color(0xFF03110F);
@@ -12,11 +11,9 @@ class FT {
 }
 
 Future<CountryConfig> financeCountry() async {
-  final user = FirebaseAuth.instance.currentUser;
-  if (user == null) return CountryConfig.all.first;
   try {
-    final doc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
-    return CountryConfig.fromName(doc.data()?['country'] as String?);
+    final d = await MamashDb.getUser();
+    return CountryConfig.fromName(d['country'] as String?);
   } catch (_) {
     return CountryConfig.all.first;
   }

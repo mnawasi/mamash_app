@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'global_wallet_page.dart';
+import 'savings_common.dart' show Saving, savingsStream, walletStream;
 import 'goals_page.dart';
 import 'safebox_page.dart';
 import 'fixed_savings_page.dart';
@@ -32,13 +34,13 @@ class _Row {
 
 class _FinancePageState extends State<FinancePage> {
   // Placeholder balances (in the selected currency). Connect to real data.
-  static const double _total = 0.00;
+  double _total = 0.00;
   static const double _interestToday = 0.00;
-  static const double _mainWallet = 0.00;
+  double _mainWallet = 0.00;
   static const double _globalWallet = 0.00;
   static const double _goals = 0.00;
-  static const double _safeBox = 0.00;
-  static const double _spendSave = 0.00;
+  double _safeBox = 0.00;
+  double _spendSave = 0.00;
 
   // Sample rates. Replace with live rates.
   static const _currencies = [
@@ -55,6 +57,44 @@ class _FinancePageState extends State<FinancePage> {
 
   _Ccy _ccy = _currencies.first;
   bool _hidden = false;
+  StreamSubscription<Map<String, double>>? _wSub;
+  StreamSubscription<List<Saving>>? _sSub;
+  Map<String, double> _wallets = {};
+  List<Saving> _savings = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _wSub = walletStream().listen((w) {
+      _wallets = w;
+      _recompute();
+    });
+    _sSub = savingsStream().listen((s) {
+      _savings = s;
+      _recompute();
+    });
+  }
+
+  @override
+  void dispose() {
+    _wSub?.cancel();
+    _sSub?.cancel();
+    super.dispose();
+  }
+
+  void _recompute() {
+    if (!mounted) return;
+    final code = _ccy.code;
+    double sum(String type) => _savings
+        .where((s) => s.currency == code && s.status == 'active' && s.type == type)
+        .fold<double>(0, (a, s) => a + s.balance);
+    setState(() {
+      _mainWallet = _wallets[code] ?? 0;
+      _safeBox = sum('safebox');
+      _spendSave = sum('spendsave');
+      _total = sum('safebox') + sum('spendsave') + sum('fixed');
+    });
+  }
 
   void _msg(String t) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
@@ -177,7 +217,10 @@ class _FinancePageState extends State<FinancePage> {
         final sel = c == _ccy;
         return Expanded(
           child: GestureDetector(
-            onTap: () => setState(() => _ccy = c),
+            onTap: () {
+              _ccy = c;
+              _recompute();
+            },
             child: Container(
               height: 48,
               margin: const EdgeInsets.only(right: 8),
