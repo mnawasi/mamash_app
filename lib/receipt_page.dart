@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'country_config.dart';
+import 'receipt_share.dart';
 
 /// Receipt shown after a successful Mamash-to-Mamash transfer.
 class TransferReceiptPage extends StatelessWidget {
   final Map<String, dynamic> data;
-  const TransferReceiptPage({super.key, required this.data});
+  TransferReceiptPage({super.key, required this.data});
+  final GlobalKey _shot = GlobalKey();
 
   static const Color _green = Color(0xFF1FE5A0);
   static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -117,7 +119,12 @@ class TransferReceiptPage extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           child: Column(
             children: [
-              Container(
+              RepaintBoundary(
+                key: _shot,
+                child: Container(
+                color: const Color(0xFF03110F),
+                padding: const EdgeInsets.all(12),
+                child: Container(
                 padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(26),
@@ -195,8 +202,42 @@ class TransferReceiptPage extends StatelessWidget {
                         style: TextStyle(color: Colors.white54, fontSize: 12)),
                   ],
                 ),
-              ),
+              ))),
               const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 48,
+                      child: OutlinedButton.icon(
+                        onPressed: () => ReceiptShare.image(context, _shot, '${data['reference']}'),
+                        icon: const Icon(Icons.image_outlined, color: _green, size: 18),
+                        label: const Text('Share image', style: TextStyle(color: _green, fontWeight: FontWeight.w700)),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: _green),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: SizedBox(
+                      height: 48,
+                      child: OutlinedButton.icon(
+                        onPressed: () => ReceiptShare.pdf(context, _shot, '${data['reference']}'),
+                        icon: const Icon(Icons.picture_as_pdf_outlined, color: _green, size: 18),
+                        label: const Text('Share PDF', style: TextStyle(color: _green, fontWeight: FontWeight.w700)),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: _green),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
@@ -269,7 +310,8 @@ String _rcNum(dynamic v) {
 /// (airtime, data, TV, betting, bank transfers, flights...).
 class PaymentReceiptPage extends StatelessWidget {
   final Map<String, dynamic> data;
-  const PaymentReceiptPage({super.key, required this.data});
+  PaymentReceiptPage({super.key, required this.data});
+  final GlobalKey _shot = GlobalKey();
 
   static const Color _green = Color(0xFF1FE5A0);
   static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -341,7 +383,12 @@ class PaymentReceiptPage extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           child: Column(
             children: [
-              Container(
+              RepaintBoundary(
+                key: _shot,
+                child: Container(
+                color: const Color(0xFF03110F),
+                padding: const EdgeInsets.all(12),
+                child: Container(
                 padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(26),
@@ -422,8 +469,42 @@ class PaymentReceiptPage extends StatelessWidget {
                         style: TextStyle(color: Colors.white54, fontSize: 12)),
                   ],
                 ),
-              ),
+              ))),
               const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 48,
+                      child: OutlinedButton.icon(
+                        onPressed: () => ReceiptShare.image(context, _shot, '${data['reference']}'),
+                        icon: const Icon(Icons.image_outlined, color: _green, size: 18),
+                        label: const Text('Share image', style: TextStyle(color: _green, fontWeight: FontWeight.w700)),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: _green),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: SizedBox(
+                      height: 48,
+                      child: OutlinedButton.icon(
+                        onPressed: () => ReceiptShare.pdf(context, _shot, '${data['reference']}'),
+                        icon: const Icon(Icons.picture_as_pdf_outlined, color: _green, size: 18),
+                        label: const Text('Share PDF', style: TextStyle(color: _green, fontWeight: FontWeight.w700)),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: _green),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(

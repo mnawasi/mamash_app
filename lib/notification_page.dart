@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'mamash_db.dart';
+import 'receipt_page.dart';
 
 class NotificationPage extends StatefulWidget {
   const NotificationPage({super.key});
@@ -65,6 +67,24 @@ class _NotificationPageState extends State<NotificationPage> {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not update. Please try again.')));
       }
     }
+  }
+
+  // Payment and transfer notifications are saved as "n" + the transaction reference.
+  Future<void> _openReceipt(Map<String, dynamic> d) async {
+    final id = '${d['id'] ?? ''}';
+    if (id.length < 5 || !id.startsWith('n')) return;
+    try {
+      final res = await Supabase.instance.client.rpc('get_receipt', params: {'p_ref': id.substring(1)});
+      if (res is Map && res['ok'] == true && mounted) {
+        final data = Map<String, dynamic>.from(res);
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => data['kind'] == 'transfer' ? TransferReceiptPage(data: data) : PaymentReceiptPage(data: data),
+          ),
+        );
+      }
+    } catch (_) {}
   }
 
   @override
@@ -136,6 +156,7 @@ class _NotificationPageState extends State<NotificationPage> {
         if (unread) {
           MamashDb.docs('notifications').set(d['id'] as String, {'read': true}, merge: true).catchError((_) {});
         }
+        _openReceipt(d);
       },
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),
