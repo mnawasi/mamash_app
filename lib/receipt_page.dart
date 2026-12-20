@@ -20,7 +20,7 @@ class TransferReceiptPage extends StatelessWidget {
 
   String _num(dynamic v) {
     final n = v is num ? v : (num.tryParse('$v') ?? 0);
-    final fixed = n.toStringAsFixed(n == n.roundToDouble() ? 0 : 2);
+    final fixed = n.toStringAsFixed(2);
     final parts = fixed.split('.');
     final s = parts[0];
     final b = StringBuffer();
@@ -254,7 +254,7 @@ String _rcSym(dynamic code) {
 
 String _rcNum(dynamic v) {
   final n = v is num ? v : (num.tryParse('$v') ?? 0);
-  final fixed = n.toStringAsFixed(n == n.roundToDouble() ? 0 : 2);
+  final fixed = n.toStringAsFixed(2);
   final parts = fixed.split('.');
   final s = parts[0];
   final b = StringBuffer();

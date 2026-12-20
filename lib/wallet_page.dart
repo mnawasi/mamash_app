@@ -598,7 +598,7 @@ class _WalletPageState extends State<WalletPage> {
   }
 
   String _txNum(num v) {
-    final fixed = v.toStringAsFixed(v == v.roundToDouble() ? 0 : 2);
+    final fixed = v.toStringAsFixed(2);
     final parts = fixed.split('.');
     final s = parts[0];
     final b = StringBuffer();
