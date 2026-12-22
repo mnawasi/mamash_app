@@ -1,4 +1,6 @@
+import 'dart:math' show asin, cos, pi, sin, sqrt;
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 import 'country_config.dart';
 import 'flight_booking_page.dart';
@@ -29,6 +31,7 @@ class _FlightPayPageState extends State<FlightPayPage> {
 
   List<String> _cities = [];
   final Map<String, String> _cityCountry = {};
+  final Map<String, List<double>> _coords = {};
 
   static const _capitals = {'Nigeria': 'ABV', 'Ghana': 'ACC', 'Canada': 'YOW', 'USA': 'IAD', 'England': 'LHR'};
   static const _hubs = {'Nigeria': 'LOS', 'Ghana': 'KMS', 'Canada': 'YYZ', 'USA': 'JFK', 'England': 'MAN'};
@@ -52,7 +55,7 @@ class _FlightPayPageState extends State<FlightPayPage> {
   // of the user's country (or the main hub when the user already lives in the capital).
   Future<void> _loadCities() async {
     try {
-      final rows = await Supabase.instance.client.from('airports').select('code, city, country').order('city');
+      final rows = await Supabase.instance.client.from('airports').select('code, city, country, lat, lon').order('city');
       final user = await MamashDb.getUser();
       final country = CountryConfig.fromName(user['country'] as String?).name;
       final list = <String>[];
@@ -60,6 +63,9 @@ class _FlightPayPageState extends State<FlightPayPage> {
         final label = '${r['city']} (${r['code']})';
         list.add(label);
         _cityCountry[label] = '${r['country']}';
+        final la = (r['lat'] as num?)?.toDouble();
+        final lo = (r['lon'] as num?)?.toDouble();
+        if (la != null && lo != null) _coords[label] = [la, lo];
       }
       list.sort((a, b) {
         final ia = _cityCountry[a] == country ? 0 : 1;
@@ -116,21 +122,65 @@ class _FlightPayPageState extends State<FlightPayPage> {
     });
   }
 
+  double _km(double a, double b, double c, double d) {
+    const r = 6371.0;
+    final dLat = (c - a) * pi / 180;
+    final dLon = (d - b) * pi / 180;
+    final x = sin(dLat / 2) * sin(dLat / 2) +
+        cos(a * pi / 180) * cos(c * pi / 180) * sin(dLon / 2) * sin(dLon / 2);
+    return 2 * r * asin(sqrt(x));
+  }
+
+  // Finds the airport closest to where the phone is right now.
+  Future<String?> _nearestAirport() async {
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        _msg('Turn on location (GPS) on your phone, or type your city');
+        return null;
+      }
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
+      if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
+        _msg('Location permission is off. Allow it in phone settings, or type your city');
+        return null;
+      }
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.low, timeLimit: Duration(seconds: 15)),
+      );
+      String? best;
+      var bestKm = double.infinity;
+      for (final e in _coords.entries) {
+        final d = _km(pos.latitude, pos.longitude, e.value[0], e.value[1]);
+        if (d < bestKm) {
+          bestKm = d;
+          best = e.key;
+        }
+      }
+      if (best == null) _msg('Could not find an airport near you. Type your city instead');
+      return best;
+    } catch (_) {
+      _msg('Could not get your location. Type your city instead');
+      return null;
+    }
+  }
+
   Future<void> _pickCity(bool isFrom) async {
-    final choice = await showModalBottomSheet<String>(
+    var choice = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: _panel,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (_) => _CityPicker(cities: _cities, countries: _cityCountry, homeCountry: _homeCountry),
+      builder: (_) => _CityPicker(cities: _cities, countries: _cityCountry, homeCountry: _homeCountry, showLocation: isFrom),
     );
-    if (choice == null) return;
-    setState(() => isFrom ? _from = choice : _to = choice);
+    if (choice == '__LOCATION__') choice = await _nearestAirport();
+    final picked = choice;
+    if (picked == null || !mounted) return;
+    setState(() => isFrom ? _from = picked : _to = picked);
     // The first city you pick as "From" is remembered as the city you live in.
     if (isFrom && !_hasHome) {
       _hasHome = true;
       try {
-        await MamashDb.mergeUser({'homeAirport': _codeOf(choice)});
+        await MamashDb.mergeUser({'homeAirport': _codeOf(picked)});
       } catch (_) {}
     }
   }
@@ -502,7 +552,8 @@ class _CityPicker extends StatefulWidget {
   final List<String> cities;
   final Map<String, String> countries;
   final String homeCountry;
-  const _CityPicker({required this.cities, required this.countries, required this.homeCountry});
+  final bool showLocation;
+  const _CityPicker({required this.cities, required this.countries, required this.homeCountry, required this.showLocation});
 
   @override
   State<_CityPicker> createState() => _CityPickerState();
@@ -539,6 +590,14 @@ class _CityPickerState extends State<_CityPicker> {
                   ),
                 ),
               ),
+              if (widget.showLocation && _q.isEmpty)
+                ListTile(
+                  leading: const Icon(Icons.my_location, color: Color(0xFF16C784)),
+                  title: const Text('Use my current location', style: TextStyle(color: Colors.white)),
+                  subtitle: const Text('Finds the airport nearest to you',
+                      style: TextStyle(color: Colors.white54, fontSize: 12)),
+                  onTap: () => Navigator.pop(context, '__LOCATION__'),
+                ),
               Expanded(
                 child: list.isEmpty
                     ? const Center(child: Text('No city found', style: TextStyle(color: Colors.white54)))
