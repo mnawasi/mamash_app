@@ -66,6 +66,8 @@
 			<string>UIInterfaceOrientationLandscapeLeft</string>
 			<string>UIInterfaceOrientationLandscapeRight</string>
 		</array>
+		<key>NSLocationWhenInUseUsageDescription</key>
+		<string>Mamash Pay uses your location to find the airport nearest to you.</string>
 		<key>UIStatusBarHidden</key>
 		<false/>
 	</dict>
