@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase, PostgrestException;
-import 'package:url_launcher/url_launcher.dart';
+import 'flight_web_page.dart';
 import 'country_config.dart';
 import 'mamash_db.dart';
 import 'receipt_page.dart';
@@ -368,7 +368,7 @@ class _FlightResultsPageState extends State<FlightResultsPage> {
             const Text("Book on the airline's website",
                 style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
-            const Text('You pay on their website. Your Mamash wallet is not charged.',
+            const Text('You complete the booking inside Mamash. Payment is made on the seller\'s secure page, not from your wallet.',
                 style: TextStyle(color: _muted, fontSize: 13)),
             const SizedBox(height: 10),
             for (final l in links)
@@ -384,7 +384,15 @@ class _FlightResultsPageState extends State<FlightResultsPage> {
                     ? null
                     : Text('${_sym(l['currency'])}${_fmtMoney(l['amount'] as num)}',
                         style: const TextStyle(color: _green, fontWeight: FontWeight.w800)),
-                onTap: () => launchUrl(Uri.parse('${l['url']}'), mode: LaunchMode.externalApplication),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => FlightWebPage(url: '${l['url']}', title: '${l['provider']}'),
+                    ),
+                  );
+                },
               ),
           ],
         ),
