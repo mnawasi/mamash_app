@@ -25,6 +25,7 @@ class _FlightPayPageState extends State<FlightPayPage> {
   int _adults = 1;
   int _children = 0;
   String _cabin = 'Economy';
+  String _homeCountry = '';
 
   List<String> _cities = [];
   final Map<String, String> _cityCountry = {};
@@ -69,11 +70,13 @@ class _FlightPayPageState extends State<FlightPayPage> {
       final home = user['homeAirport'] as String?;
       final cap = _capitals[country];
       final hub = _hubs[country];
-      final toCode = (home != null && home == cap) ? hub : cap;
+      final fromCode = (home != null && home.isNotEmpty) ? home : hub;
+      final toCode = (fromCode == cap) ? hub : cap;
       if (!mounted) return;
       setState(() {
         _hasHome = home != null && home.isNotEmpty;
-        final f = home == null ? null : _labelFor(home);
+        _homeCountry = country;
+        final f = fromCode == null ? null : _labelFor(fromCode);
         if (f != null) _from = f;
         final t = toCode == null ? null : _labelFor(toCode);
         if (t != null) _to = t;
@@ -119,7 +122,7 @@ class _FlightPayPageState extends State<FlightPayPage> {
       isScrollControlled: true,
       backgroundColor: _panel,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (_) => _CityPicker(cities: _cities, countries: _cityCountry),
+      builder: (_) => _CityPicker(cities: _cities, countries: _cityCountry, homeCountry: _homeCountry),
     );
     if (choice == null) return;
     setState(() => isFrom ? _from = choice : _to = choice);
@@ -347,7 +350,19 @@ class _FlightPayPageState extends State<FlightPayPage> {
         children: [
           Text(label, style: const TextStyle(color: Colors.white54, fontSize: 11)),
           const SizedBox(height: 2),
-          Text(value, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
+          Row(
+            children: [
+              Expanded(
+                child: Text(value.isEmpty ? 'Tap to type or choose a city' : value,
+                    style: TextStyle(
+                        color: value.isEmpty ? Colors.white38 : Colors.white,
+                        fontSize: value.isEmpty ? 15 : 17,
+                        fontWeight: FontWeight.w700)),
+              ),
+              const Icon(Icons.search, color: Colors.white38, size: 18),
+              const SizedBox(width: 8),
+            ],
+          ),
         ],
       ),
     );
@@ -486,7 +501,8 @@ class _FlightPayPageState extends State<FlightPayPage> {
 class _CityPicker extends StatefulWidget {
   final List<String> cities;
   final Map<String, String> countries;
-  const _CityPicker({required this.cities, required this.countries});
+  final String homeCountry;
+  const _CityPicker({required this.cities, required this.countries, required this.homeCountry});
 
   @override
   State<_CityPicker> createState() => _CityPickerState();
@@ -510,11 +526,11 @@ class _CityPickerState extends State<_CityPicker> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                 child: TextField(
-                  autofocus: false,
+                  autofocus: true,
                   style: const TextStyle(color: Colors.white),
                   onChanged: (v) => setState(() => _q = v.trim().toLowerCase()),
                   decoration: InputDecoration(
-                    hintText: 'Search city, code or country',
+                    hintText: 'Type a city, airport code or country',
                     hintStyle: const TextStyle(color: Colors.white38),
                     prefixIcon: const Icon(Icons.search, color: Colors.white54),
                     filled: true,
@@ -530,11 +546,35 @@ class _CityPickerState extends State<_CityPicker> {
                         itemCount: list.length,
                         itemBuilder: (_, i) {
                           final c = list[i];
-                          return ListTile(
+                          final hc = widget.homeCountry;
+                          final inHome = hc.isNotEmpty && widget.countries[c] == hc;
+                          final prevHome = i > 0 && widget.countries[list[i - 1]] == hc;
+                          String? head;
+                          if (_q.isEmpty && hc.isNotEmpty) {
+                            if (i == 0) {
+                              head = inHome ? 'Near you: $hc' : 'All airports';
+                            } else if (!inHome && prevHome) {
+                              head = 'Other countries';
+                            }
+                          }
+                          final tile = ListTile(
                             leading: const Icon(Icons.flight_takeoff, color: Color(0xFF16C784)),
                             title: Text(c, style: const TextStyle(color: Colors.white)),
                             subtitle: Text(widget.countries[c] ?? '', style: const TextStyle(color: Colors.white54, fontSize: 12)),
                             onTap: () => Navigator.pop(context, c),
+                          );
+                          if (head == null) return tile;
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+                                child: Text(head,
+                                    style: const TextStyle(
+                                        color: Color(0xFF16C784), fontSize: 12, fontWeight: FontWeight.w800)),
+                              ),
+                              tile,
+                            ],
                           );
                         },
                       ),
