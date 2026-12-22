@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase, PostgrestException;
+import 'package:url_launcher/url_launcher.dart';
 import 'country_config.dart';
 import 'mamash_db.dart';
 import 'receipt_page.dart';
@@ -313,16 +314,82 @@ class _FlightResultsPageState extends State<FlightResultsPage> {
   String _code(String s) => RegExp(r'\(([A-Z]{3})\)').firstMatch(s)?.group(1) ?? s;
 
   Future<List<Map<String, dynamic>>> _load() async {
-    final r = await Supabase.instance.client.rpc('search_flights', params: {
-      'p_from': _code(widget.from),
-      'p_to': _code(widget.to),
-      'p_date': _ymd(widget.depart),
-      'p_cabin': widget.cabin,
-      'p_adults': widget.adults,
-      'p_children': widget.children,
-      'p_trip': widget.tripType,
+    final r = await Supabase.instance.client.functions.invoke('flight-search', body: {
+      'from': _code(widget.from),
+      'to': _code(widget.to),
+      'date': _ymd(widget.depart),
+      'return': widget.ret == null ? null : _ymd(widget.ret!),
+      'cabin': widget.cabin,
+      'adults': widget.adults,
+      'children': widget.children,
+      'trip': widget.tripType,
     });
-    return [for (final e in (r as List)) Map<String, dynamic>.from(e as Map)];
+    final d = r.data;
+    if (d is! Map || d['ok'] != true) {
+      throw (d is Map ? d['error'] : null)?.toString() ?? 'Could not search flights. Please try again.';
+    }
+    return [for (final e in (d['offers'] as List)) Map<String, dynamic>.from(e as Map)];
+  }
+
+  Future<void> _openBooking(Map<String, dynamic> o) async {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator(color: _green)),
+    );
+    var links = <Map<String, dynamic>>[];
+    String? err;
+    try {
+      final r = await Supabase.instance.client.functions
+          .invoke('flight-link', body: {'ignav_id': o['ignav_id']});
+      final d = r.data;
+      if (d is Map && d['ok'] == true) {
+        links = [for (final e in (d['links'] as List)) Map<String, dynamic>.from(e as Map)];
+      } else {
+        err = (d is Map ? d['error'] : null)?.toString();
+      }
+    } catch (_) {}
+    if (!mounted) return;
+    Navigator.of(context).pop();
+    if (links.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(err ?? 'Could not get the booking link. Please try again.')));
+      return;
+    }
+    await showModalBottomSheet(
+      context: context,
+      backgroundColor: _panel,
+      isScrollControlled: true,
+      builder: (_) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+          children: [
+            const Text("Book on the airline's website",
+                style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            const Text('You pay on their website. Your Mamash wallet is not charged.',
+                style: TextStyle(color: _muted, fontSize: 13)),
+            const SizedBox(height: 10),
+            for (final l in links)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.open_in_new, color: _green),
+                title: Text('${l['provider']}',
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                subtitle: Text(
+                    '${l['label']}${'${l['fare'] ?? ''}'.isEmpty ? '' : ' - ${l['fare']}'}',
+                    style: const TextStyle(color: _muted)),
+                trailing: l['amount'] == null
+                    ? null
+                    : Text('${_sym(l['currency'])}${_fmtMoney(l['amount'] as num)}',
+                        style: const TextStyle(color: _green, fontWeight: FontWeight.w800)),
+                onTap: () => launchUrl(Uri.parse('${l['url']}'), mode: LaunchMode.externalApplication),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -361,7 +428,7 @@ class _FlightResultsPageState extends State<FlightResultsPage> {
                   return Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
-                      child: Text(e is PostgrestException ? e.message : 'Could not search flights. Please try again.',
+                      child: Text(e is String ? e : 'Could not search flights. Please try again.',
                           textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
                     ),
                   );
@@ -387,22 +454,7 @@ class _FlightResultsPageState extends State<FlightResultsPage> {
 
   Widget _card(Map<String, dynamic> o) {
     return GestureDetector(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => FlightRequestPage(
-            offer: o,
-            tripType: widget.tripType,
-            from: widget.from,
-            to: widget.to,
-            depart: widget.depart,
-            ret: widget.ret,
-            adults: widget.adults,
-            children: widget.children,
-            cabin: widget.cabin,
-          ),
-        ),
-      ),
+      onTap: () => _openBooking(o),
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
@@ -442,7 +494,8 @@ class _FlightResultsPageState extends State<FlightResultsPage> {
                       Text(_duration((o['mins'] as num?)?.toInt() ?? 0),
                           style: const TextStyle(color: _muted, fontSize: 12)),
                       const Divider(color: Colors.white24, indent: 10, endIndent: 10),
-                      const Text('Direct', style: TextStyle(color: _muted, fontSize: 12)),
+                      Text(((o['stops'] as num?) ?? 0) == 0 ? 'Direct' : '${o['stops']} stop${((o['stops'] as num?) ?? 0) > 1 ? 's' : ''}',
+                          style: const TextStyle(color: _muted, fontSize: 12)),
                     ],
                   ),
                 ),
@@ -457,7 +510,7 @@ class _FlightResultsPageState extends State<FlightResultsPage> {
               ],
             ),
             const SizedBox(height: 8),
-            Text(widget.tripType == 1 ? 'Round-trip total for all travellers' : 'Total for all travellers',
+            Text(widget.tripType == 1 ? 'Round-trip total for all travellers. Tap to book.' : 'Total for all travellers. Tap to book.',
                 style: const TextStyle(color: _muted, fontSize: 12)),
           ],
         ),
