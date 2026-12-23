@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mamash_app/country_config.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class AddMoneyPage extends StatefulWidget {
   const AddMoneyPage({super.key});
@@ -26,6 +27,9 @@ class _AddMoneyPageState extends State<AddMoneyPage> {
   String _phone = '';
   CountryConfig _country = CountryConfig.current;
   final TextEditingController _amount = TextEditingController();
+  Map<String, dynamic>? _va;
+  bool _vaBusy = false;
+  String _vaMsg = '';
 
   final List<Map<String, dynamic>> _methods = [
     {'name': 'Bank Transfer', 'icon': Icons.account_balance_outlined},
@@ -38,6 +42,7 @@ class _AddMoneyPageState extends State<AddMoneyPage> {
   void initState() {
     super.initState();
     _load();
+    _loadVa();
   }
 
   @override
@@ -95,6 +100,99 @@ class _AddMoneyPageState extends State<AddMoneyPage> {
       _country = country;
       _loading = false;
     });
+  }
+
+  Future<void> _loadVa() async {
+    try {
+      final r = await Supabase.instance.client.from('virtual_accounts').select().maybeSingle();
+      if (!mounted) return;
+      setState(() => _va = r == null ? null : Map<String, dynamic>.from(r));
+    } catch (_) {}
+  }
+
+  Future<void> _getVa() async {
+    if (_vaBusy) return;
+    setState(() {
+      _vaBusy = true;
+      _vaMsg = '';
+    });
+    var msg = '';
+    try {
+      final res = await Supabase.instance.client.functions.invoke('paystack-account', body: {});
+      final d = res.data;
+      if (d is Map && d['ok'] == true) {
+        msg = d['status'] == 'active' ? '' : 'Creating your account number. This takes a few seconds.';
+      } else {
+        msg = (d is Map ? d['error'] : null)?.toString() ?? 'Could not create the account number';
+      }
+    } catch (_) {
+      msg = 'Could not reach the server. Check your connection and try again.';
+    }
+    await _loadVa();
+    if (!mounted) return;
+    setState(() {
+      _vaBusy = false;
+      _vaMsg = msg;
+    });
+    for (var i = 0; i < 4 && mounted && _va?['status'] == 'pending'; i++) {
+      await Future.delayed(const Duration(seconds: 4));
+      await _loadVa();
+    }
+    if (mounted && _va?['status'] == 'active') setState(() => _vaMsg = '');
+  }
+
+  Widget _vaCard() {
+    final active = _va?['status'] == 'active';
+    final pending = _va?['status'] == 'pending';
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      decoration: BoxDecoration(
+        color: _panel,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: _line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Fund from any Nigerian bank',
+              style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          const Text('Transfer from your bank app. Your wallet is credited automatically.',
+              style: TextStyle(color: Colors.white54, fontSize: 13)),
+          if (active) ...[
+            _row('Bank', '${_va!['bank_name'] ?? ''}'),
+            const Divider(color: _line, height: 1),
+            _row('Account number', '${_va!['account_number'] ?? ''}', copyLabel: 'Account number'),
+            const Divider(color: _line, height: 1),
+            _row('Account name', '${_va!['account_name'] ?? ''}'),
+          ] else ...[
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton(
+                onPressed: _vaBusy ? null : _getVa,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _green,
+                  foregroundColor: Colors.black,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                ),
+                child: _vaBusy
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.black))
+                    : Text(pending ? 'Check again' : 'Get my bank account number',
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+              ),
+            ),
+            if (_vaMsg.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(_vaMsg, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+              ),
+          ],
+        ],
+      ),
+    );
   }
 
   void _copy(String label, String value) {
@@ -451,6 +549,10 @@ class _AddMoneyPageState extends State<AddMoneyPage> {
                             _methodCard(),
                             const SizedBox(height: 16),
                             if (bank && _account.isNotEmpty) ...[
+                              if (_country.currencyCode == 'NGN') ...[
+                                _vaCard(),
+                                const SizedBox(height: 16),
+                              ],
                               _qrCard(),
                               const SizedBox(height: 16),
                               _detailsCard(),
@@ -458,8 +560,8 @@ class _AddMoneyPageState extends State<AddMoneyPage> {
                               _buttons(),
                               const SizedBox(height: 16),
                               _note('Send money from any Mamash Pay account to this '
-                                  'account number, or scan the QR code. Bank transfers '
-                                  'will be available once we connect a banking partner.'),
+                                  'account number, or scan the QR code. For bank transfers '
+                                  'in Nigeria, use the bank account number above.'),
                             ] else if (bank)
                               const Padding(
                                 padding: EdgeInsets.all(24),
