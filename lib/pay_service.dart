@@ -62,3 +62,50 @@ Future<bool> payService(
   }
   return false;
 }
+
+/// Pays a bill (electricity, internet, water, education, insurance) from the wallet.
+/// The server checks the PIN and balance, takes the money, saves the order and the
+/// history entry, and returns a receipt. The order starts as "pending".
+Future<bool> payBill(
+  BuildContext context, {
+  required String category,
+  required String provider,
+  required String number,
+  required num amount,
+  required String currency,
+  String note = '',
+  String meterType = '',
+}) async {
+  if (_paying) return false;
+  final pin = await askTxPin(context);
+  if (pin == null || !context.mounted) return false;
+  _paying = true;
+  try {
+    final res = await Supabase.instance.client.rpc('pay_bill', params: {
+      'p_category': category,
+      'p_provider': provider,
+      'p_number': number,
+      'p_amount': amount,
+      'p_currency': currency,
+      'p_note': note,
+      'p_meter_type': meterType,
+      'p_pin': pin,
+    });
+    if (!context.mounted) return false;
+    if (res is Map && res['ok'] == true) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => PaymentReceiptPage(data: Map<String, dynamic>.from(res))),
+      );
+      return true;
+    }
+    _snack(context, (res is Map ? res['error'] : null)?.toString() ?? 'Payment failed');
+  } on PostgrestException catch (e) {
+    if (context.mounted) _snack(context, e.message);
+  } catch (_) {
+    if (context.mounted) _snack(context, 'Could not complete the payment. Check your connection and try again.');
+  } finally {
+    _paying = false;
+  }
+  return false;
+}

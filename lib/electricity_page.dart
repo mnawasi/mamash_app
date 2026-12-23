@@ -1,9 +1,8 @@
-import 'dart:math';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'bill_requests_page.dart';
+import 'confirm_sheet.dart';
 import 'country_config.dart';
+import 'pay_service.dart';
 
 const _bg = Color(0xFF050A0D);
 const _panel = Color(0xFF0A1A1F);
@@ -58,57 +57,42 @@ class _ElectricityPageState extends State<ElectricityPage> {
   void _msg(String t) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
 
   Future<void> _submit() async {
-    final u = FirebaseAuth.instance.currentUser;
-    if (u == null) return _msg('Please log in again');
     if (_provider == null) return _msg('Select your electricity provider');
     final meter = _meter.text.trim();
     if (meter.length < 6) return _msg('Enter a valid meter number');
     final amt = double.tryParse(_amount.text.replaceAll(',', '').trim());
     if (amt == null || amt <= 0) return _msg('Enter a valid amount');
-
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    final r = Random.secure();
-    final ref = 'EL-${List.generate(6, (_) => chars[r.nextInt(chars.length)]).join()}';
-
+    final provider = _provider!;
+    final sym = CountryConfig.current.symbol;
+    final ok = await showConfirmSheet(
+      context,
+      title: 'Confirm electricity payment',
+      amount: '$sym${amt.toStringAsFixed(2)}',
+      subtitle: provider,
+      icon: Icons.lightbulb,
+      rows: [
+        ConfirmRow('Provider', provider),
+        ConfirmRow('Meter number', meter),
+        ConfirmRow('Meter type', _prepaid ? 'Prepaid' : 'Postpaid'),
+      ],
+      note: 'Payments to a wrong meter cannot be reversed.',
+    );
+    if (!ok || !mounted) return;
     setState(() => _busy = true);
-    try {
-      await FirebaseFirestore.instance.collection('users').doc(u.uid).collection('billRequests').doc(ref).set({
-        'reference': ref,
-        'category': 'Electricity',
-        'provider': _provider,
-        'customerNumber': meter,
-        'amount': amt,
-        'note': _prepaid ? 'Prepaid' : 'Postpaid',
-        'meterType': _prepaid ? 'prepaid' : 'postpaid',
-        'status': 'pending',
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-      if (!mounted) return;
-      await showDialog(
-        context: context,
-        builder: (_) => AlertDialog(
-          backgroundColor: _panel,
-          title: const Text('Request received', style: TextStyle(color: Colors.white)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Your reference', style: TextStyle(color: _muted)),
-              const SizedBox(height: 6),
-              SelectableText(ref, style: const TextStyle(color: _green, fontSize: 26, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 12),
-              const Text('We will process this payment and update the status under Bill history.',
-                  style: TextStyle(color: Colors.white70, height: 1.4)),
-            ],
-          ),
-          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK'))],
-        ),
-      );
-      if (mounted) Navigator.pop(context);
-    } catch (e) {
-      if (mounted) _msg('Could not send your request: $e');
-    } finally {
-      if (mounted) setState(() => _busy = false);
+    final paid = await payBill(
+      context,
+      category: 'Electricity',
+      provider: provider,
+      number: meter,
+      amount: amt,
+      currency: CountryConfig.current.currencyCode,
+      meterType: _prepaid ? 'prepaid' : 'postpaid',
+    );
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (paid) {
+      _meter.clear();
+      _amount.clear();
     }
   }
 
