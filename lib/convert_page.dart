@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'confirm_sheet.dart';
 import 'package:flutter/services.dart';
-import 'finance/savings_common.dart' show configFor, kWalletCodes, walletStream;
+import 'country_config.dart';
+import 'finance/savings_common.dart' show kWalletCodes, walletStream;
 import 'receipt_page.dart';
 import 'tx_pin.dart';
 
@@ -24,17 +25,41 @@ class _Ccy {
 
 class _ConvertPageState extends State<ConvertPage> {
   static const Map<String, String> _names = {
-    'NGN': 'Nigerian Naira',
-    'GHS': 'Ghanaian Cedi',
-    'CAD': 'Canadian Dollar',
-    'USD': 'US Dollar',
-    'GBP': 'British Pound',
+    'NGN': 'Nigerian Naira', 'GHS': 'Ghanaian Cedi', 'CAD': 'Canadian Dollar', 'USD': 'US Dollar',
+    'GBP': 'British Pound', 'EUR': 'Euro', 'KES': 'Kenyan Shilling', 'ZAR': 'South African Rand',
+    'XOF': 'West African CFA Franc', 'XAF': 'Central African CFA Franc', 'AED': 'UAE Dirham',
+    'SAR': 'Saudi Riyal', 'QAR': 'Qatari Riyal', 'KWD': 'Kuwaiti Dinar', 'EGP': 'Egyptian Pound',
+    'MAD': 'Moroccan Dirham', 'TZS': 'Tanzanian Shilling', 'UGX': 'Ugandan Shilling',
+    'RWF': 'Rwandan Franc', 'ZMW': 'Zambian Kwacha', 'ETB': 'Ethiopian Birr', 'GMD': 'Gambian Dalasi',
+    'INR': 'Indian Rupee', 'PKR': 'Pakistani Rupee', 'BDT': 'Bangladeshi Taka', 'CNY': 'Chinese Yuan',
+    'JPY': 'Japanese Yen', 'KRW': 'South Korean Won', 'HKD': 'Hong Kong Dollar', 'SGD': 'Singapore Dollar',
+    'MYR': 'Malaysian Ringgit', 'THB': 'Thai Baht', 'IDR': 'Indonesian Rupiah', 'PHP': 'Philippine Peso',
+    'AUD': 'Australian Dollar', 'NZD': 'New Zealand Dollar', 'CHF': 'Swiss Franc', 'SEK': 'Swedish Krona',
+    'NOK': 'Norwegian Krone', 'DKK': 'Danish Krone', 'PLN': 'Polish Zloty', 'CZK': 'Czech Koruna',
+    'TRY': 'Turkish Lira', 'RUB': 'Russian Ruble', 'ILS': 'Israeli Shekel', 'BRL': 'Brazilian Real',
+    'MXN': 'Mexican Peso',
   };
 
-  static final List<_Ccy> _currencies = [
-    for (final code in kWalletCodes)
-      _Ccy(code, _names[code] ?? code, configFor(code).flag, configFor(code).symbol),
-  ];
+  static const Map<String, String> _symbols = {
+    'EUR': '\u20ac', 'KES': 'KSh ', 'ZAR': 'R', 'JPY': '\u00a5', 'CNY': 'CN\u00a5', 'INR': '\u20b9',
+    'AUD': 'A\$', 'NZD': 'NZ\$', 'BRL': 'R\$', 'TRY': '\u20ba', 'RUB': '\u20bd', 'KRW': '\u20a9',
+    'PHP': '\u20b1', 'ILS': '\u20aa', 'EGP': 'E\u00a3', 'MXN': 'MX\$', 'HKD': 'HK\$', 'SGD': 'S\$',
+    'UGX': 'USh ', 'TZS': 'TSh ', 'XOF': 'CFA ', 'XAF': 'FCFA ',
+  };
+
+  static String _flagFor(String code) {
+    if (code == 'EUR') return '\u{1F1EA}\u{1F1FA}';
+    if (!RegExp(r'^[A-WYZ][A-Z]{2}$').hasMatch(code)) return '\u{1F310}';
+    int rp(int ch) => 0x1F1E6 + ch - 0x41;
+    return String.fromCharCodes([rp(code.codeUnitAt(0)), rp(code.codeUnitAt(1))]);
+  }
+
+  static _Ccy _ccy(String code) {
+    for (final c in CountryConfig.all) {
+      if (c.currencyCode == code) return _Ccy(code, _names[code] ?? c.currencyName, c.flag, c.symbol);
+    }
+    return _Ccy(code, _names[code] ?? code, _flagFor(code), _symbols[code] ?? '$code ');
+  }
 
   // Live wallet balances and live exchange rates, both from Supabase.
   Map<String, double> _balances = {};
@@ -51,8 +76,8 @@ class _ConvertPageState extends State<ConvertPage> {
   static const Color _green = Color(0xFF1FE5A0);
   static const Color _line = Color(0xFF15463E);
 
-  _Ccy _from = _currencies[0];
-  _Ccy _to = _currencies[1];
+  late _Ccy _from;
+  late _Ccy _to;
   final _amount = TextEditingController();
 
   double get _fromAmount => double.tryParse(_amount.text.trim()) ?? 0;
@@ -65,6 +90,10 @@ class _ConvertPageState extends State<ConvertPage> {
   @override
   void initState() {
     super.initState();
+    // Starts as: dollar account to the user's own currency.
+    final home = CountryConfig.current.currencyCode;
+    _from = _ccy('USD');
+    _to = _ccy(home == 'USD' ? 'NGN' : home);
     _walletSub = walletStream().listen((w) {
       if (mounted) setState(() => _balances = w);
     }, onError: (_) {});
@@ -137,31 +166,81 @@ class _ConvertPageState extends State<ConvertPage> {
     });
   }
 
+  // Every currency that has a live rate, with the user's own wallets first.
+  List<_Ccy> _available() {
+    final codes = <String>{...kWalletCodes, ..._perUsd.keys};
+    int rank(String c) => (_balances[c] ?? 0) > 0 ? 0 : (kWalletCodes.contains(c) ? 1 : 2);
+    final list = codes.map(_ccy).toList();
+    list.sort((a, b) {
+      final r = rank(a.code).compareTo(rank(b.code));
+      return r != 0 ? r : a.code.compareTo(b.code);
+    });
+    return list;
+  }
+
   Future<void> _pick(bool isFrom) async {
+    final all = _available();
     final c = await showModalBottomSheet<_Ccy>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: _panel,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (_) => ListView(
-        shrinkWrap: true,
-        children: _currencies
-            .map((c) => ListTile(
-                  leading: Text(c.flag, style: const TextStyle(fontSize: 26)),
-                  title: Text('${c.code}  \u2022  ${c.name}', style: const TextStyle(color: Colors.white)),
-                  trailing: Text('${c.symbol}${_money(_balances[c.code] ?? 0)}',
-                      style: const TextStyle(color: Colors.white54)),
-                  onTap: () => Navigator.pop(context, c),
-                ))
-            .toList(),
-      ),
+      builder: (ctx) {
+        var q = '';
+        return StatefulBuilder(builder: (ctx, setM) {
+          final shown = q.isEmpty
+              ? all
+              : all.where((c) => c.code.toLowerCase().contains(q) || c.name.toLowerCase().contains(q)).toList();
+          return SizedBox(
+            height: MediaQuery.of(ctx).size.height * 0.75,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: TextField(
+                    style: const TextStyle(color: Colors.white),
+                    decoration: InputDecoration(
+                      hintText: 'Search currency',
+                      hintStyle: const TextStyle(color: Colors.white38),
+                      prefixIcon: const Icon(Icons.search, color: Colors.white54),
+                      filled: true,
+                      fillColor: const Color(0xFF0B2A3A),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                    ),
+                    onChanged: (v) => setM(() => q = v.trim().toLowerCase()),
+                  ),
+                ),
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: shown.length,
+                    itemBuilder: (_, i) {
+                      final c = shown[i];
+                      final bal = _balances[c.code] ?? 0;
+                      return ListTile(
+                        leading: Text(c.flag, style: const TextStyle(fontSize: 26)),
+                        title: Text(c.name == c.code ? c.code : '${c.code}  \u2022  ${c.name}',
+                            style: const TextStyle(color: Colors.white)),
+                        trailing: (bal > 0 || kWalletCodes.contains(c.code))
+                            ? Text('${c.symbol}${_money(bal)}', style: const TextStyle(color: Colors.white54))
+                            : null,
+                        onTap: () => Navigator.pop(ctx, c),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          );
+        });
+      },
     );
     if (c == null) return;
     setState(() {
       if (isFrom) {
-        if (c == _to) _to = _from;
+        if (c.code == _to.code) _to = _from;
         _from = c;
       } else {
-        if (c == _from) _from = _to;
+        if (c.code == _from.code) _from = _to;
         _to = c;
       }
     });
@@ -277,7 +356,7 @@ class _ConvertPageState extends State<ConvertPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('Convert', style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800)),
-              Text('Swap between your currencies', style: TextStyle(color: Color(0xFFB5D4D0), fontSize: 14)),
+              Text('Convert to any currency', style: TextStyle(color: Color(0xFFB5D4D0), fontSize: 14)),
             ],
           ),
         ),
