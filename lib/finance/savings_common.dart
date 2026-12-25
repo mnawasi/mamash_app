@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -31,6 +32,63 @@ Stream<Map<String, double>> walletStream() {
     return out;
   });
 }
+
+/// A live feed that also re-reads from the server on demand (after money moves),
+/// so the screen shows the new balance straight away.
+class LiveFeed<T> {
+  final Stream<T> _source;
+  final Future<T> Function() _fetch;
+  late final StreamController<T> _c;
+  StreamSubscription<T>? _sub;
+  bool _closed = false;
+
+  LiveFeed(this._source, this._fetch) {
+    _c = StreamController<T>(
+      onListen: () {
+        _sub = _source.listen(_add, onError: (_) {});
+        refresh();
+      },
+      onCancel: () => _sub?.cancel(),
+    );
+  }
+
+  void _add(T v) {
+    if (!_closed && !_c.isClosed) _c.add(v);
+  }
+
+  Stream<T> get stream => _c.stream;
+
+  Future<void> refresh() async {
+    try {
+      _add(await _fetch());
+    } catch (_) {}
+  }
+
+  void dispose() {
+    _closed = true;
+    _sub?.cancel();
+    _c.close();
+  }
+}
+
+Future<Map<String, double>> fetchWallets() async {
+  final w = await MamashDb.getWallet();
+  final out = <String, double>{};
+  w.forEach((k, v) {
+    if (v is num) out[k.toUpperCase()] = v.toDouble();
+  });
+  return out;
+}
+
+Future<List<Saving>> fetchSavings() async {
+  final uid = MamashDb.uid;
+  if (uid == null) return <Saving>[];
+  final rows = await Supabase.instance.client.from('savings').select().eq('user_id', uid);
+  return (rows as List).map((r) => Saving.fromRow(Map<String, dynamic>.from(r as Map))).toList();
+}
+
+LiveFeed<Map<String, double>> liveWallets() => LiveFeed(walletStream(), fetchWallets);
+LiveFeed<List<Saving>> liveSavings() => LiveFeed(savingsStream(), fetchSavings);
 
 class Saving {
   final String id;

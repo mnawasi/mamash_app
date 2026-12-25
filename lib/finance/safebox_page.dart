@@ -12,8 +12,8 @@ class SafeBoxPage extends StatefulWidget {
 class _SafeBoxPageState extends State<SafeBoxPage> {
   static const Color _blue = Color(0xFF3B82F6);
   final _svc = SavingsService();
-  final _wallets = walletStream();
-  final _savings = savingsStream();
+  final _wFeed = liveWallets();
+  final _sFeed = liveSavings();
   String _code = 'NGN';
   bool _busy = false;
 
@@ -25,6 +25,13 @@ class _SafeBoxPageState extends State<SafeBoxPage> {
     });
   }
 
+  @override
+  void dispose() {
+    _wFeed.dispose();
+    _sFeed.dispose();
+    super.dispose();
+  }
+
   void _msg(String t) {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
   }
@@ -33,6 +40,7 @@ class _SafeBoxPageState extends State<SafeBoxPage> {
     setState(() => _busy = true);
     try {
       await job();
+      await Future.wait([_wFeed.refresh(), _sFeed.refresh()]);
       _msg(ok);
     } on SavingsException catch (e) {
       _msg(e.message);
@@ -81,11 +89,11 @@ class _SafeBoxPageState extends State<SafeBoxPage> {
       children: [
         CurrencyChips(selected: _code, onChanged: (v) => setState(() => _code = v)),
         StreamBuilder<Map<String, double>>(
-          stream: _wallets,
+          stream: _wFeed.stream,
           builder: (context, ws) {
             final wallet = ws.data?[_code] ?? 0;
             return StreamBuilder<List<Saving>>(
-              stream: _savings,
+              stream: _sFeed.stream,
               builder: (context, ss) {
                 final boxes = (ss.data ?? []).where((s) => s.type == 'safebox' && s.currency == _code).toList();
                 final box = boxes.isEmpty ? null : boxes.first;

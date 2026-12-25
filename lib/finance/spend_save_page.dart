@@ -13,8 +13,8 @@ class _SpendSavePageState extends State<SpendSavePage> {
   static const Color _green2 = Color(0xFF22C55E);
   static const _percents = [5, 10, 15, 20, 25, 50];
   final _svc = SavingsService();
-  final _wallets = walletStream();
-  final _savings = savingsStream();
+  final _wFeed = liveWallets();
+  final _sFeed = liveSavings();
   String _code = 'NGN';
   int _active = 0; // the percent that is switched on now (0 = off)
   int _pick = 10; // the percent chosen on screen
@@ -34,6 +34,13 @@ class _SpendSavePageState extends State<SpendSavePage> {
         });
       }
     });
+  }
+
+  @override
+  void dispose() {
+    _wFeed.dispose();
+    _sFeed.dispose();
+    super.dispose();
   }
 
   void _msg(String t) {
@@ -72,6 +79,7 @@ class _SpendSavePageState extends State<SpendSavePage> {
     setState(() => _busy = true);
     try {
       await _svc.breakPlan(s.id);
+      await Future.wait([_wFeed.refresh(), _sFeed.refresh()]);
       _msg('Money returned to your wallet');
     } on SavingsException catch (e) {
       _msg(e.message);
@@ -90,11 +98,11 @@ class _SpendSavePageState extends State<SpendSavePage> {
       children: [
         CurrencyChips(selected: _code, onChanged: (v) => setState(() => _code = v)),
         StreamBuilder<Map<String, double>>(
-          stream: _wallets,
+          stream: _wFeed.stream,
           builder: (context, ws) {
             final wallet = ws.data?[_code] ?? 0;
             return StreamBuilder<List<Saving>>(
-              stream: _savings,
+              stream: _sFeed.stream,
               builder: (context, ss) {
                 final list = (ss.data ?? []).where((s) => s.type == 'spendsave' && s.currency == _code).toList();
                 final box = list.isEmpty ? null : list.first;
