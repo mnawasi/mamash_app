@@ -697,15 +697,6 @@ class _SignupState extends State<SignupPage> {
             Expanded(child: Container(height: 1, color: _line)),
           ],
         ),
-        const SizedBox(height: 8),
-        const Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.public, color: _green, size: 16),
-            SizedBox(width: 8),
-            Text('Nigeria to the World', style: TextStyle(color: Color(0xFFB5C4C0), fontSize: 12, letterSpacing: 2)),
-          ],
-        ),
       ],
     );
   }

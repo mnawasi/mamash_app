@@ -13,7 +13,7 @@ class HelpSupportPage extends StatelessWidget {
 
   static const String _phoneRaw = '+2348137479520';
   static const String _phoneShown = '+234 813 747 9520';
-  static const String _email = 'mamashpay0@gmail.com';
+  static const String _email = 'support@mamashpay.com';
 
   void _msg(BuildContext context, String t) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
