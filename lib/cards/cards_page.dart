@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:mamash_app/main_shell.dart';
 import '../tx_pin.dart';
+import 'ng_places.dart';
 
 class CardsPage extends StatefulWidget {
   const CardsPage({super.key});
@@ -505,6 +506,9 @@ class _CreateForm extends StatefulWidget {
 class _CreateFormState extends State<_CreateForm> {
   final _f = <String, TextEditingController>{};
   String? _err;
+  String? _state;
+  String? _city;
+  bool _otherCity = false;
 
   TextEditingController _c(String k, [String init = '']) =>
       _f.putIfAbsent(k, () => TextEditingController(text: init));
@@ -526,6 +530,17 @@ class _CreateFormState extends State<_CreateForm> {
     super.dispose();
   }
 
+  InputDecoration _deco(String label, {String? hint}) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      labelStyle: const TextStyle(color: Color(0xFFB5D4D0)),
+      hintStyle: const TextStyle(color: Colors.white30),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF15463E))),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF1FE5A0))),
+    );
+  }
+
   Widget _field(String k, String label, {TextInputType? type, String? hint}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -533,22 +548,63 @@ class _CreateFormState extends State<_CreateForm> {
         controller: _c(k),
         keyboardType: type,
         style: const TextStyle(color: Colors.white),
-        decoration: InputDecoration(
-          labelText: label,
-          hintText: hint,
-          labelStyle: const TextStyle(color: Color(0xFFB5D4D0)),
-          hintStyle: const TextStyle(color: Colors.white30),
-          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF15463E))),
-          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF1FE5A0))),
-        ),
+        decoration: _deco(label, hint: hint),
       ),
     );
+  }
+
+  Widget _drop(String label, String? value, List<String> items, ValueChanged<String?> onChanged, {Key? key}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: DropdownButtonFormField<String>(
+        key: key,
+        initialValue: value,
+        isExpanded: true,
+        menuMaxHeight: 320,
+        dropdownColor: const Color(0xFF0B2B26),
+        style: const TextStyle(color: Colors.white, fontSize: 16),
+        iconEnabledColor: const Color(0xFF1FE5A0),
+        decoration: _deco(label),
+        items: [for (final i in items) DropdownMenuItem(value: i, child: Text(i))],
+        onChanged: onChanged,
+      ),
+    );
+  }
+
+  Widget _dobField() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TextField(
+        controller: _c('dob'),
+        readOnly: true,
+        style: const TextStyle(color: Colors.white),
+        decoration: _deco('Date of birth', hint: 'Tap to choose').copyWith(
+          suffixIcon: const Icon(Icons.calendar_today, color: Color(0xFF1FE5A0), size: 20),
+        ),
+        onTap: _pickDob,
+      ),
+    );
+  }
+
+  Future<void> _pickDob() async {
+    final now = DateTime.now();
+    final cur = DateTime.tryParse(_c('dob').text);
+    final d = await showDatePicker(
+      context: context,
+      initialDate: cur ?? DateTime(now.year - 25, now.month, now.day),
+      firstDate: DateTime(1920),
+      lastDate: DateTime(now.year - 18, now.month, now.day),
+    );
+    if (d == null || !mounted) return;
+    final mm = d.month.toString().padLeft(2, '0');
+    final dd = d.day.toString().padLeft(2, '0');
+    setState(() => _c('dob').text = '${d.year}-$mm-$dd');
   }
 
   void _submit() {
     String v(String k) => _c(k).text.trim();
     if (v('first').length < 2 || v('last').length < 2) return setState(() => _err = 'Enter your first and last name');
-    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(v('dob'))) return setState(() => _err = 'Date of birth must look like 1998-04-25');
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(v('dob'))) return setState(() => _err = 'Choose your date of birth');
     if (!v('email').contains('@')) return setState(() => _err = 'Enter a valid email');
     if (v('phone').replaceAll(RegExp(r'\D'), '').length < 7) return setState(() => _err = 'Enter a valid phone number');
     for (final k in ['line1', 'city', 'state', 'postal']) {
@@ -575,12 +631,28 @@ class _CreateFormState extends State<_CreateForm> {
             const SizedBox(height: 14),
             _field('first', 'First name'),
             _field('last', 'Last name'),
-            _field('dob', 'Date of birth', hint: 'YYYY-MM-DD', type: TextInputType.datetime),
+            _dobField(),
             _field('email', 'Email', type: TextInputType.emailAddress),
             _field('phone', 'Phone number', hint: '+2348012345678', type: TextInputType.phone),
             _field('line1', 'Street address'),
-            _field('city', 'City'),
-            _field('state', 'State'),
+            _drop('Country', 'Nigeria', const ['Nigeria'], (_) {}),
+            _drop('State', _state, kNgPlaces.keys.toList(), (s) {
+              setState(() {
+                _state = s;
+                _city = null;
+                _otherCity = false;
+                _c('state').text = s ?? '';
+                _c('city').text = '';
+              });
+            }),
+            _drop('City', _otherCity ? 'Other (type it)' : _city, [...(kNgPlaces[_state] ?? const <String>[]), 'Other (type it)'], (c) {
+              setState(() {
+                _otherCity = c == 'Other (type it)';
+                _city = _otherCity ? null : c;
+                _c('city').text = _otherCity ? '' : (c ?? '');
+              });
+            }, key: ValueKey('city-${_state ?? ''}')),
+            if (_otherCity) _field('city', 'Type your city'),
             _field('postal', 'Postal code', type: TextInputType.number),
             _field('bvn', 'BVN (optional)', type: TextInputType.number),
             if (_err != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_err!, style: const TextStyle(color: Color(0xFFFF9A8A)))),
