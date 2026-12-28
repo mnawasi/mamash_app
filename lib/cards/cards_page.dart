@@ -1,8 +1,11 @@
-import '../country_config.dart';
-import 'package:mamash_app/main_shell.dart';
+import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+import 'package:mamash_app/main_shell.dart';
+import '../tx_pin.dart';
 
 class CardsPage extends StatefulWidget {
   const CardsPage({super.key});
@@ -17,71 +20,241 @@ class _CardsPageState extends State<CardsPage> {
   static const Color _green = Color(0xFF1FE5A0);
   static const Color _line = Color(0xFF15463E);
 
-  int _tab = 0; // 0 virtual, 1 physical
-  int _currency = 0; // 0 NGN, 1 USD (virtual only)
-  String _name = '';
-  bool _onList = false;
-  bool _busy = false;
+  SupabaseClient get _db => Supabase.instance.client;
+
+  Map<String, dynamic>? _card;
+  List<Map<String, dynamic>> _txs = [];
   bool _loading = true;
-  CountryConfig get _own => CountryConfig.current;
-  CountryConfig get _second => CountryConfig.secondaryFor(CountryConfig.current);
+  bool _busy = false;
+  Timer? _timer;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _timer = Timer.periodic(const Duration(seconds: 8), (_) => _load(quiet: true));
   }
 
-  Future<void> _load() async {
-    final user = FirebaseAuth.instance.currentUser;
-    String name = user?.displayName ?? '';
-    bool onList = false;
-    if (user != null) {
-      try {
-        final doc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
-        final d = doc.data();
-        if (d != null) {
-          for (final k in ['fullName', 'name', 'displayName', 'username']) {
-            final v = d[k];
-            if (v is String && v.trim().isNotEmpty) {
-              name = v.trim();
-              break;
-            }
-          }
-          onList = d['cardWaitlist'] == true;
-          CountryConfig.fromName(d['country'] as String?);
-        }
-      } catch (_) {}
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load({bool quiet = false}) async {
+    try {
+      final rows = await _db.from('cards').select().neq('status', 'canceled').limit(1);
+      final list = List<Map<String, dynamic>>.from(rows as List);
+      var txs = <Map<String, dynamic>>[];
+      if (list.isNotEmpty) {
+        final t = await _db
+            .from('card_transactions')
+            .select()
+            .eq('card_id', list.first['id'])
+            .order('created_at', ascending: false)
+            .limit(25);
+        txs = List<Map<String, dynamic>>.from(t as List);
+      }
+      if (!mounted) return;
+      setState(() {
+        _card = list.isEmpty ? null : list.first;
+        _txs = txs;
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted && !quiet) setState(() => _loading = false);
     }
-    if (!mounted) return;
-    setState(() {
-      _name = name;
-      _onList = onList;
-      _loading = false;
-    });
   }
 
   void _msg(String t) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
   }
 
-  Future<void> _notify() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return _msg('Please log in again');
+  num _n(dynamic v) => num.tryParse('$v') ?? 0;
+
+  String _money(dynamic v) {
+    final s = _n(v).toStringAsFixed(2);
+    final parts = s.split('.');
+    final b = StringBuffer();
+    for (var i = 0; i < parts[0].length; i++) {
+      if (i > 0 && (parts[0].length - i) % 3 == 0) b.write(',');
+      b.write(parts[0][i]);
+    }
+    return '\u20A6$b.${parts[1]}';
+  }
+
+  /// Calls the card-api Edge Function. Returns the reply map, or null after
+  /// showing an error.
+  Future<Map<String, dynamic>?> _api(Map<String, dynamic> body) async {
+    try {
+      final res = await _db.functions.invoke('card-api', body: body);
+      final d = res.data;
+      final m = d is Map ? Map<String, dynamic>.from(d) : <String, dynamic>{};
+      if (m['ok'] == true) return m;
+      _msg('${m['error'] ?? 'Something went wrong. Please try again.'}');
+    } catch (_) {
+      _msg('Could not reach the server. Check your connection and try again.');
+    }
+    return null;
+  }
+
+  Future<String?> _askAmount(String title) async {
+    final c = TextEditingController();
+    final r = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: _panel,
+        title: Text(title, style: const TextStyle(color: Colors.white)),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          style: const TextStyle(color: Colors.white, fontSize: 20),
+          decoration: const InputDecoration(
+            prefixText: '\u20A6 ',
+            prefixStyle: TextStyle(color: Colors.white, fontSize: 20),
+            hintText: '0.00',
+            hintStyle: TextStyle(color: Colors.white38),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Continue')),
+        ],
+      ),
+    );
+    c.dispose();
+    return r;
+  }
+
+  Future<void> _move(bool fund) async {
+    final card = _card;
+    if (card == null || _busy) return;
+    final raw = await _askAmount(fund ? 'Add money to card' : 'Move money to wallet');
+    final amt = double.tryParse((raw ?? '').replaceAll(',', ''));
+    if (amt == null || amt <= 0) return;
+    if (!mounted) return;
+    final pin = await askTxPin(context);
+    if (pin == null) return;
     setState(() => _busy = true);
     try {
-      await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
-        'cardWaitlist': true,
-        'cardWaitlistAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-      if (!mounted) return;
-      setState(() => _onList = true);
-      _msg('You\'re on the list. We\'ll let you know when cards launch.');
+      final r = await _db.rpc(fund ? 'card_fund' : 'card_withdraw',
+          params: {'p_card': card['id'], 'p_amount': amt, 'p_pin': pin});
+      final m = r is Map ? r : {};
+      if (m['ok'] == true) {
+        _msg(fund ? 'Card funded' : 'Moved to your wallet');
+      } else {
+        _msg('${m['error'] ?? 'Could not complete this'}');
+      }
+    } on PostgrestException catch (e) {
+      _msg(e.message);
     } catch (_) {
-      _msg('Could not save. Check your connection and try again.');
-    } finally {
-      if (mounted) setState(() => _busy = false);
+      _msg('Could not complete this. Please try again.');
     }
+    await _load();
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _toggleFreeze() async {
+    final card = _card;
+    if (card == null || _busy) return;
+    final frozen = card['status'] == 'frozen';
+    setState(() => _busy = true);
+    final r = await _api({'action': 'set_status', 'card_id': card['id'], 'status': frozen ? 'active' : 'frozen'});
+    if (r != null) _msg(frozen ? 'Card unfrozen' : 'Card frozen');
+    await _load();
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _showDetails() async {
+    final card = _card;
+    if (card == null || _busy) return;
+    final pin = await askTxPin(context, title: 'Enter PIN to show card details');
+    if (pin == null) return;
+    setState(() => _busy = true);
+    final r = await _api({'action': 'token', 'card_id': card['id'], 'pin': pin});
+    if (mounted) setState(() => _busy = false);
+    if (r == null || !mounted) return;
+    final page = '''<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{background:#08201D;color:#fff;font-family:sans-serif;margin:0;padding:18px}
+.l{color:#9CC7C0;font-size:13px;margin-top:16px}.v{font-size:22px;letter-spacing:1px;min-height:30px}#e{color:#ffb4a8;margin-top:14px}</style>
+<script src="${r['script_url']}"></script></head><body>
+<div class="l">Card number</div><div class="v" id="num"></div>
+<div class="l">CVV</div><div class="v" id="cvv"></div>
+<div id="e"></div>
+<script>
+try {
+  var show = VGSShow.create(${jsonEncode(r['vault_id'])}, function(){});
+  var card = ${jsonEncode(r['sudo_card_id'])}, tok = ${jsonEncode(r['token'])};
+  function go(id, path, sel){
+    var q = show.request({name:id, method:'GET', path:'/cards/'+card+'/secure-data/'+path,
+      headers:{'Authorization':'Bearer '+tok}, htmlWrapper:'text', jsonPathSelector:sel});
+    q.render('#'+id, {color:'#ffffff', fontSize:'22px', letterSpacing:'1px'});
+  }
+  go('num','number','data.number');
+  go('cvv','cvv2','data.cvv2');
+} catch(err){ document.getElementById('e').textContent = 'Could not load card details.'; }
+</script></body></html>''';
+    final ctl = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(const Color(0xFF08201D))
+      ..loadHtmlString(page, baseUrl: 'https://bbzxtsosmbspcppjqcii.supabase.co');
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _panel,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => SizedBox(
+        height: 330,
+        child: Column(
+          children: [
+            const SizedBox(height: 14),
+            const Text('Card details',
+                style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+            Text('Expires ${card['expiry'] ?? '--/--'}', style: const TextStyle(color: Color(0xFFB5D4D0))),
+            Expanded(child: WebViewWidget(controller: ctl)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _create() async {
+    if (_busy) return;
+    final form = await showModalBottomSheet<Map<String, String>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: _panel,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => _CreateForm(
+        email: FirebaseAuth.instance.currentUser?.email ?? '',
+        name: FirebaseAuth.instance.currentUser?.displayName ?? '',
+      ),
+    );
+    if (form == null || !mounted) return;
+    final pin = await askTxPin(context, title: 'Enter PIN to create your card');
+    if (pin == null) return;
+    setState(() => _busy = true);
+    final r = await _api({
+      'action': 'create_card',
+      'pin': pin,
+      'first_name': form['first'],
+      'last_name': form['last'],
+      'dob': form['dob'],
+      'email': form['email'],
+      'phone': form['phone'],
+      'bvn': form['bvn'],
+      'address': {
+        'line1': form['line1'],
+        'city': form['city'],
+        'state': form['state'],
+        'postal_code': form['postal'],
+      },
+    });
+    if (r != null) _msg('Your card is ready');
+    await _load();
+    if (mounted) setState(() => _busy = false);
   }
 
   @override
@@ -98,27 +271,29 @@ class _CardsPageState extends State<CardsPage> {
           ),
         ),
         child: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _header(),
-                const SizedBox(height: 16),
-                _tabs(),
-                const SizedBox(height: 16),
-                _cardPreview(),
-                if (_tab == 0) ...[
-                  const SizedBox(height: 14),
-                  _currencyChips(),
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _header(),
+                  const SizedBox(height: 16),
+                  _cardView(),
+                  const SizedBox(height: 18),
+                  if (_loading)
+                    const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: _green)))
+                  else if (_card == null)
+                    _createButton()
+                  else ...[
+                    _actions(),
+                    const SizedBox(height: 22),
+                    _history(),
+                  ],
                 ],
-                const SizedBox(height: 16),
-                _actions(),
-                const SizedBox(height: 18),
-                _comingCard(),
-                const SizedBox(height: 18),
-                _notifyButton(),
-              ],
+              ),
             ),
           ),
         ),
@@ -139,75 +314,23 @@ class _CardsPageState extends State<CardsPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('Cards', style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800)),
-              Text('Spend online and in stores', style: TextStyle(color: Color(0xFFB5D4D0), fontSize: 14)),
+              Text('Spend online with your naira card', style: TextStyle(color: Color(0xFFB5D4D0), fontSize: 14)),
             ],
           ),
         ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: BoxDecoration(
-            color: const Color(0xFF3A2E0A),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE8B83D)),
-          ),
-          child: const Text('Coming soon',
-              style: TextStyle(color: Color(0xFFFFD66B), fontSize: 12, fontWeight: FontWeight.w700)),
-        ),
+        if (_busy) const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: _green)),
       ],
     );
   }
 
-  Widget _tabs() {
-    Widget tab(String label, IconData icon, int i) {
-      final sel = _tab == i;
-      return Expanded(
-        child: GestureDetector(
-          onTap: () => setState(() => _tab = i),
-          child: Container(
-            height: 48,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(26),
-              gradient: sel ? const LinearGradient(colors: [Color(0xFF0E6B4E), Color(0xFF0A4A3A)]) : null,
-              border: sel ? Border.all(color: _green.withValues(alpha: 0.7)) : null,
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, color: sel ? _green : Colors.white70, size: 22),
-                const SizedBox(width: 10),
-                Text(label,
-                    style: TextStyle(
-                        color: sel ? Colors.white : Colors.white70,
-                        fontSize: 16,
-                        fontWeight: sel ? FontWeight.w700 : FontWeight.w500)),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: _panel,
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: _line),
-      ),
-      child: Row(children: [tab('Virtual', Icons.credit_card, 0), tab('Physical', Icons.contactless, 1)]),
-    );
-  }
-
-  Widget _cardPreview() {
-    final physical = _tab == 1;
-    final usd = _tab == 0 && _currency == 1;
-    final colors = physical
-        ? const [Color(0xFF2A2210), Color(0xFF6B4E10), Color(0xFF2A2210)]
-        : usd
-            ? const [Color(0xFF123A7A), Color(0xFF1D4ED8), Color(0xFF0A2250)]
-            : const [Color(0xFF0E7A57), Color(0xFF1FE5A0), Color(0xFF0A4A38)];
-    final shownName = _loading ? '' : (_name.isEmpty ? 'YOUR NAME' : _name.toUpperCase());
-
+  Widget _cardView() {
+    final c = _card;
+    final frozen = c?['status'] == 'frozen';
+    final colors = frozen
+        ? const [Color(0xFF2B3A38), Color(0xFF4B5F5C), Color(0xFF1B2725)]
+        : const [Color(0xFF0E7A57), Color(0xFF1FE5A0), Color(0xFF0A4A38)];
+    final last4 = (c?['last4'] ?? '').toString();
+    final name = (FirebaseAuth.instance.currentUser?.displayName ?? '').toUpperCase();
     return AspectRatio(
       aspectRatio: 1.586,
       child: Container(
@@ -217,59 +340,39 @@ class _CardsPageState extends State<CardsPage> {
           gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
           boxShadow: [BoxShadow(color: colors[1].withValues(alpha: 0.4), blurRadius: 24, offset: const Offset(0, 10))],
         ),
-        child: Stack(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Positioned(
-              right: -30,
-              top: -30,
-              child: Container(
-                width: 140,
-                height: 140,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.08)),
-              ),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            Row(
               children: [
-                Row(
-                  children: [
-                    const Text('Mamash',
-                        style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
-                    const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.25),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(physical ? 'PHYSICAL' : 'VIRTUAL \u2022 ${(usd ? _second : _own).currencyCode}',
-                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
-                    ),
-                  ],
-                ),
+                const Text('Mamash', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
                 const Spacer(),
                 Container(
-                  width: 44,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(7),
-                    gradient: const LinearGradient(colors: [Color(0xFFFFE08A), Color(0xFFD9A21C)]),
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.25), borderRadius: BorderRadius.circular(10)),
+                  child: Text(frozen ? 'FROZEN' : 'VIRTUAL \u2022 NGN',
+                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
                 ),
-                const SizedBox(height: 12),
-                const Text('\u2022\u2022\u2022\u2022  \u2022\u2022\u2022\u2022  \u2022\u2022\u2022\u2022  \u2022\u2022\u2022\u2022',
-                    style: TextStyle(color: Colors.white, fontSize: 20, letterSpacing: 2, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(shownName,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1)),
-                    ),
-                    const Text('\u2022\u2022/\u2022\u2022', style: TextStyle(color: Colors.white, fontSize: 14)),
-                  ],
+              ],
+            ),
+            const Spacer(),
+            if (c != null) ...[
+              const Text('Balance', style: TextStyle(color: Colors.white70, fontSize: 12)),
+              Text(_money(c['balance']), style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 8),
+            ],
+            Text('\u2022\u2022\u2022\u2022  \u2022\u2022\u2022\u2022  \u2022\u2022\u2022\u2022  ${last4.isEmpty ? '\u2022\u2022\u2022\u2022' : last4}',
+                style: const TextStyle(color: Colors.white, fontSize: 18, letterSpacing: 2, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(name.isEmpty ? 'YOUR NAME' : name,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 1)),
                 ),
+                Text((c?['expiry'] ?? '\u2022\u2022/\u2022\u2022').toString(),
+                    style: const TextStyle(color: Colors.white, fontSize: 13)),
               ],
             ),
           ],
@@ -278,56 +381,46 @@ class _CardsPageState extends State<CardsPage> {
     );
   }
 
-  Widget _currencyChips() {
-    Widget chip(String label, String flag, int i) {
-      final sel = _currency == i;
-      return Expanded(
-        child: GestureDetector(
-          onTap: () => setState(() => _currency = i),
+  Widget _createButton() {
+    return Column(
+      children: [
+        const Text('Get a virtual naira card to pay online. Add money from your wallet whenever you need it.',
+            textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFB5D4D0), fontSize: 14)),
+        const SizedBox(height: 14),
+        GestureDetector(
+          onTap: _busy ? null : _create,
           child: Container(
-            height: 46,
-            margin: EdgeInsets.only(right: i == 0 ? 10 : 0),
+            height: 56,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(24),
-              color: sel ? _green.withValues(alpha: 0.15) : _panel,
-              border: Border.all(color: sel ? _green : _line),
+              borderRadius: BorderRadius.circular(28),
+              gradient: const LinearGradient(colors: [Color(0xFF1FE5A0), Color(0xFF14C9A8)]),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(flag, style: const TextStyle(fontSize: 20)),
-                const SizedBox(width: 8),
-                Text(label,
-                    style: TextStyle(color: sel ? _green : Colors.white, fontSize: 15, fontWeight: FontWeight.w700)),
-              ],
+            child: const Center(
+              child: Text('Create my card',
+                  style: TextStyle(color: Color(0xFF04201A), fontSize: 17, fontWeight: FontWeight.w800)),
             ),
           ),
         ),
-      );
-    }
-
-    return Row(children: [chip('${_own.currencyName} card', _own.flag, 0), chip('${_second.currencyName} card', _second.flag, 1)]);
+      ],
+    );
   }
 
   Widget _actions() {
-    Widget item(IconData icon, String label) {
+    final frozen = _card?['status'] == 'frozen';
+    Widget item(IconData icon, String label, VoidCallback onTap) {
       return Expanded(
         child: GestureDetector(
-          onTap: () => _msg('$label will be available when cards launch'),
+          onTap: _busy ? null : onTap,
           child: Column(
             children: [
               Container(
                 width: 58,
                 height: 58,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: _panel,
-                  border: Border.all(color: _line),
-                ),
-                child: Icon(icon, color: Colors.white38, size: 26),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: _panel, border: Border.all(color: _green.withValues(alpha: 0.6))),
+                child: Icon(icon, color: _green, size: 26),
               ),
               const SizedBox(height: 8),
-              Text(label, style: const TextStyle(color: Colors.white54, fontSize: 12.5)),
+              Text(label, style: const TextStyle(color: Colors.white, fontSize: 12.5)),
             ],
           ),
         ),
@@ -336,111 +429,173 @@ class _CardsPageState extends State<CardsPage> {
 
     return Row(
       children: [
-        item(Icons.add, 'Fund'),
-        item(Icons.ac_unit, 'Freeze'),
-        item(Icons.visibility_outlined, 'Details'),
-        item(Icons.tune, 'Limits'),
+        item(Icons.add, 'Add money', () => _move(true)),
+        item(Icons.call_made, 'To wallet', () => _move(false)),
+        item(Icons.ac_unit, frozen ? 'Unfreeze' : 'Freeze', _toggleFreeze),
+        item(Icons.visibility_outlined, 'Details', _showDetails),
       ],
     );
   }
 
-  Widget _comingCard() {
-    Widget row(IconData icon, String title, String sub) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(13),
-                color: _green.withValues(alpha: 0.12),
-                border: Border.all(color: _green.withValues(alpha: 0.5)),
-              ),
-              child: Icon(icon, color: _green, size: 24),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: const TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w700)),
-                  Text(sub, style: const TextStyle(color: Color(0xFFB5D4D0), fontSize: 12.5)),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    final physical = _tab == 1;
+  Widget _history() {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
-      decoration: BoxDecoration(
-        color: _panel,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _line),
-      ),
+      decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: _line)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('What\'s coming', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 6),
-          if (!physical) ...[
-            row(Icons.shopping_bag_outlined, 'Pay online', 'Use your card for online shopping and subscriptions'),
-            row(Icons.public, '${_own.currencyName} and ${_second.currencyName} cards', 'Choose the currency that fits what you\'re paying for'),
-          ] else ...[
-            row(Icons.storefront_outlined, 'Pay in stores', 'Tap or swipe at shops and withdraw cash at ATMs'),
-            row(Icons.local_shipping_outlined, 'Delivered to you', 'Request a card and have it sent to your address'),
-          ],
-          row(Icons.ac_unit, 'Freeze anytime', 'Lock and unlock your card instantly from the app'),
-          row(Icons.tune, 'Your own limits', 'Set how much can be spent each day or month'),
+          const Text('Card activity', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          if (_txs.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 14),
+              child: Text('No card activity yet', style: TextStyle(color: Color(0xFFB5D4D0))),
+            ),
+          for (final t in _txs) _txRow(t),
         ],
       ),
     );
   }
 
-  Widget _notifyButton() {
-    return Column(
-      children: [
-        GestureDetector(
-          onTap: (_onList || _busy || _loading) ? null : _notify,
-          child: Container(
-            height: 56,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(28),
-              gradient: _onList
-                  ? null
-                  : const LinearGradient(colors: [Color(0xFF1FE5A0), Color(0xFF14C9A8)]),
-              color: _onList ? _green.withValues(alpha: 0.12) : null,
-              border: _onList ? Border.all(color: _green) : null,
-              boxShadow: _onList ? null : [BoxShadow(color: _green.withValues(alpha: 0.35), blurRadius: 12)],
-            ),
-            child: Center(
-              child: _busy
-                  ? const SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2.5, color: Color(0xFF04201A)))
-                  : Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(_onList ? Icons.check_circle : Icons.notifications_active,
-                            color: _onList ? _green : const Color(0xFF04201A), size: 22),
-                        const SizedBox(width: 10),
-                        Text(_onList ? 'You\'re on the list' : 'Notify me when cards launch',
-                            style: TextStyle(
-                                color: _onList ? _green : const Color(0xFF04201A),
-                                fontSize: 17,
-                                fontWeight: FontWeight.w800)),
-                      ],
-                    ),
+  Widget _txRow(Map<String, dynamic> t) {
+    final kind = (t['kind'] ?? '').toString();
+    final plus = kind == 'fund' || kind == 'refund';
+    final title = {
+      'fund': 'Added from wallet',
+      'withdraw': 'Moved to wallet',
+      'refund': 'Refund',
+    }[kind] ?? ((t['merchant'] ?? '').toString().isEmpty ? 'Card payment' : t['merchant'].toString());
+    final when = DateTime.tryParse('${t['created_at']}')?.toLocal();
+    final sub = when == null
+        ? ''
+        : '${when.day.toString().padLeft(2, '0')}/${when.month.toString().padLeft(2, '0')}/${when.year}  '
+            '${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      child: Row(
+        children: [
+          Icon(plus ? Icons.south_west : Icons.north_east, color: plus ? _green : const Color(0xFFFF9A8A), size: 20),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
+                Text(sub, style: const TextStyle(color: Color(0xFFB5D4D0), fontSize: 12)),
+              ],
             ),
           ),
+          Text('${plus ? '+' : '-'}${_money(t['amount'])}',
+              style: TextStyle(color: plus ? _green : Colors.white, fontSize: 15, fontWeight: FontWeight.w700)),
+        ],
+      ),
+    );
+  }
+}
+
+class _CreateForm extends StatefulWidget {
+  final String email;
+  final String name;
+  const _CreateForm({required this.email, required this.name});
+
+  @override
+  State<_CreateForm> createState() => _CreateFormState();
+}
+
+class _CreateFormState extends State<_CreateForm> {
+  final _f = <String, TextEditingController>{};
+  String? _err;
+
+  TextEditingController _c(String k, [String init = '']) =>
+      _f.putIfAbsent(k, () => TextEditingController(text: init));
+
+  @override
+  void initState() {
+    super.initState();
+    final parts = widget.name.trim().split(RegExp(r'\s+'));
+    _c('first', parts.isNotEmpty ? parts.first : '');
+    _c('last', parts.length > 1 ? parts.last : '');
+    _c('email', widget.email);
+  }
+
+  @override
+  void dispose() {
+    for (final c in _f.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Widget _field(String k, String label, {TextInputType? type, String? hint}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TextField(
+        controller: _c(k),
+        keyboardType: type,
+        style: const TextStyle(color: Colors.white),
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: hint,
+          labelStyle: const TextStyle(color: Color(0xFFB5D4D0)),
+          hintStyle: const TextStyle(color: Colors.white30),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF15463E))),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF1FE5A0))),
         ),
-      ],
+      ),
+    );
+  }
+
+  void _submit() {
+    String v(String k) => _c(k).text.trim();
+    if (v('first').length < 2 || v('last').length < 2) return setState(() => _err = 'Enter your first and last name');
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(v('dob'))) return setState(() => _err = 'Date of birth must look like 1998-04-25');
+    if (!v('email').contains('@')) return setState(() => _err = 'Enter a valid email');
+    if (v('phone').replaceAll(RegExp(r'\D'), '').length < 7) return setState(() => _err = 'Enter a valid phone number');
+    for (final k in ['line1', 'city', 'state', 'postal']) {
+      if (v(k).isEmpty) return setState(() => _err = 'Fill in your full address');
+    }
+    final bvn = v('bvn');
+    if (bvn.isNotEmpty && bvn.replaceAll(RegExp(r'\D'), '').length != 11) {
+      return setState(() => _err = 'BVN must be 11 digits');
+    }
+    Navigator.pop(context, {for (final e in _f.entries) e.key: e.value.text.trim()});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(18, 18, 18, MediaQuery.of(context).viewInsets.bottom + 18),
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Create your card', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            const Text('Use your real details, as they appear on your ID.', style: TextStyle(color: Color(0xFFB5D4D0))),
+            const SizedBox(height: 14),
+            _field('first', 'First name'),
+            _field('last', 'Last name'),
+            _field('dob', 'Date of birth', hint: 'YYYY-MM-DD', type: TextInputType.datetime),
+            _field('email', 'Email', type: TextInputType.emailAddress),
+            _field('phone', 'Phone number', hint: '+2348012345678', type: TextInputType.phone),
+            _field('line1', 'Street address'),
+            _field('city', 'City'),
+            _field('state', 'State'),
+            _field('postal', 'Postal code', type: TextInputType.number),
+            _field('bvn', 'BVN (optional)', type: TextInputType.number),
+            if (_err != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_err!, style: const TextStyle(color: Color(0xFFFF9A8A)))),
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1FE5A0), foregroundColor: const Color(0xFF04201A)),
+                onPressed: _submit,
+                child: const Text('Continue', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
