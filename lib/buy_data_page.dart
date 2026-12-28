@@ -317,7 +317,7 @@ class _BuyDataPageState extends State<BuyDataPage> {
       rows: [
         ConfirmRow('Phone number', '${_country.dial} ${_phone.text.trim()}'),
         ConfirmRow('Network', _network),
-        ConfirmRow('Validity', '${plan.validity}'),
+        ConfirmRow('Validity', plan.validity),
       ],
     );
     if (ok == true) _purchase(plan);
@@ -336,7 +336,7 @@ class _BuyDataPageState extends State<BuyDataPage> {
         'Network': _network,
         'Phone number': phone,
         'Data plan': plan.size,
-        'Validity': '${plan.validity}',
+        'Validity': plan.validity,
       },
     );
   }

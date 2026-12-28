@@ -124,7 +124,7 @@ class _SavingChallengePageState extends State<SavingChallengePage> {
         backgroundColor: FT.panel,
         title: const Text('End the challenge?', style: TextStyle(color: Colors.white)),
         content: Text(
-          'Everything you saved (${sym}${money((c['total'] as num?) ?? 0)}) goes back to your wallet and your streak is lost.',
+          'Everything you saved ($sym${money((c['total'] as num?) ?? 0)}) goes back to your wallet and your streak is lost.',
           style: const TextStyle(color: Colors.white70, height: 1.5),
         ),
         actions: [
@@ -384,7 +384,7 @@ class _SavingChallengePageState extends State<SavingChallengePage> {
             const SizedBox(height: 14),
             Row(
               children: [
-                Expanded(child: _stat('Streak', '$streak ${unit}${streak == 1 ? '' : 's'}')),
+                Expanded(child: _stat('Streak', '$streak $unit${streak == 1 ? '' : 's'}')),
                 Expanded(child: _stat('Best streak', '$best')),
                 Expanded(child: _stat('Progress', '$deposits/$goal')),
               ],

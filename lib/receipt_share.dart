@@ -34,26 +34,27 @@ class ReceiptShare {
     ));
   }
 
-  static void _fail(BuildContext context) {
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not share the receipt. Please try again.')));
+  static void _fail(ScaffoldMessengerState messenger) {
+    messenger.showSnackBar(const SnackBar(content: Text('Could not share the receipt. Please try again.')));
   }
 
   static Future<void> image(BuildContext context, GlobalKey key, String ref) async {
+    final messenger = ScaffoldMessenger.of(context);
     try {
       final png = await _png(key);
-      if (png == null) return _fail(context);
+      if (png == null) return _fail(messenger);
       if (!context.mounted) return;
       await _send(context, png, 'Mamash-Receipt-${_safe(ref)}.png', 'image/png');
     } catch (_) {
-      _fail(context);
+      _fail(messenger);
     }
   }
 
   static Future<void> pdf(BuildContext context, GlobalKey key, String ref) async {
+    final messenger = ScaffoldMessenger.of(context);
     try {
       final png = await _png(key);
-      if (png == null) return _fail(context);
+      if (png == null) return _fail(messenger);
       final doc = pw.Document();
       final image = pw.MemoryImage(png);
       doc.addPage(pw.Page(
@@ -65,7 +66,7 @@ class ReceiptShare {
       if (!context.mounted) return;
       await _send(context, bytes, 'Mamash-Receipt-${_safe(ref)}.pdf', 'application/pdf');
     } catch (_) {
-      _fail(context);
+      _fail(messenger);
     }
   }
 }

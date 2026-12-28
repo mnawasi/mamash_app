@@ -309,7 +309,7 @@ class FlightResultsPage extends StatefulWidget {
 }
 
 class _FlightResultsPageState extends State<FlightResultsPage> {
-  late Future<List<Map<String, dynamic>>> _future = _load();
+  late final Future<List<Map<String, dynamic>>> _future = _load();
 
   String _code(String s) => RegExp(r'\(([A-Z]{3})\)').firstMatch(s)?.group(1) ?? s;
 

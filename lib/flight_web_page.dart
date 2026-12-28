@@ -44,10 +44,11 @@ class _FlightWebPageState extends State<FlightWebPage> {
       canPop: false,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
+        final nav = Navigator.of(context);
         if (await _c.canGoBack()) {
           await _c.goBack();
-        } else if (mounted) {
-          Navigator.of(context).pop();
+        } else {
+          nav.pop();
         }
       },
       child: Scaffold(

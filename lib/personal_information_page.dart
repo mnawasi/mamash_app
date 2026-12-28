@@ -173,7 +173,7 @@ class _PersonalInformationPageState extends State<PersonalInformationPage> {
         if (_gender.isNotEmpty) 'gender': _gender,
         'address': _address.text.trim(),
         if (_dob.isNotEmpty && !_dobLocked) 'date_of_birth': _dob,
-        if (full != null) 'phone': full,
+        'phone': ?full,
       });
       try {
         await user.updateDisplayName(name);

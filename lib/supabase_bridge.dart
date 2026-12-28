@@ -17,7 +17,7 @@ class SupaBridge {
 
   static Future<void> init() async {
     try {
-      await Supabase.initialize(url: kSupabaseUrl, anonKey: kSupabaseKey);
+      await Supabase.initialize(url: kSupabaseUrl, publishableKey: kSupabaseKey);
       ready = true;
     } catch (e) {
       debugPrint('Supabase init failed: $e');

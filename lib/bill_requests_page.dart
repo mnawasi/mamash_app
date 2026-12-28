@@ -411,7 +411,7 @@ class BillReceiptPage extends StatelessWidget {
                 child: Icon(done ? Icons.check : Icons.schedule, color: c, size: 32),
               ),
               const SizedBox(height: 12),
-              Text(done ? 'Payment successful' : (status == 'pending' ? 'Payment pending' : 'Payment ${status}'),
+              Text(done ? 'Payment successful' : (status == 'pending' ? 'Payment pending' : 'Payment $status'),
                   style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
               Text('${_symFor(data['currency'])}${data['amount']}',
