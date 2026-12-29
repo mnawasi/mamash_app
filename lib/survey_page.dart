@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'finance/finance_common.dart';
 import 'finance/savings_common.dart' show configFor;
 import 'mamash_db.dart';
+import 'flight_web_page.dart';
 
 class SurveyPage extends StatefulWidget {
   const SurveyPage({super.key});
@@ -143,6 +144,7 @@ class _SurveyPageState extends State<SurveyPage> {
         child: Column(
           children: [
             _buildHeader(),
+            _paidSurveysCard(),
             if (_checking)
               const Expanded(child: Center(child: CircularProgressIndicator(color: _accentGreen)))
             else if (_alreadyDone)
@@ -179,6 +181,62 @@ class _SurveyPageState extends State<SurveyPage> {
               _buildNextButton(),
             ],
           ],
+        ),
+      ),
+    );
+  }
+
+  // TheoremReach survey wall. Public API key only; rewards come back through the
+  // theoremreach-callback Edge Function and are credited server-side.
+  static const String _trApiKey = '4521aa618d8f7a1520634c60ceff';
+
+  void _openPaidSurveys() {
+    final uid = MamashDb.uid;
+    if (uid == null || uid.isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Please sign in again to take paid surveys')));
+      return;
+    }
+    final url = Uri.https('theoremreach.com', '/respondent_entry/direct', {
+      'api_key': _trApiKey,
+      'user_id': uid,
+      'transaction_id': 'mp-${DateTime.now().millisecondsSinceEpoch}',
+    }).toString();
+    Navigator.push(context, MaterialPageRoute(builder: (_) => FlightWebPage(url: url, title: 'Paid surveys')));
+  }
+
+  Widget _paidSurveysCard() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: _openPaidSurveys,
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: _cardDark,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: _accentGreen.withValues(alpha: 0.6)),
+          ),
+          child: const Row(
+            children: [
+              Icon(Icons.paid, color: _accentGreen, size: 30),
+              SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Paid surveys',
+                        style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700)),
+                    SizedBox(height: 2),
+                    Text('Answer surveys and get money in your wallet',
+                        style: TextStyle(color: Colors.white54, fontSize: 12.5)),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right, color: Colors.white54),
+            ],
+          ),
         ),
       ),
     );
