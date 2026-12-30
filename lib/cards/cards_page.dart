@@ -179,17 +179,19 @@ class _CardsPageState extends State<CardsPage> {
     if (r == null || !mounted) return;
     final page = '''<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>body{background:#08201D;color:#fff;font-family:sans-serif;margin:0;padding:18px}
-.l{color:#9CC7C0;font-size:13px;margin-top:16px}.v{font-size:22px;letter-spacing:1px;min-height:30px}#e{color:#ffb4a8;margin-top:14px}</style>
+.l{color:#9CC7C0;font-size:13px;margin-top:16px}.v{font-size:22px;letter-spacing:1px;min-height:36px}.v iframe{height:34px;width:100%;border:0}#e{color:#ffb4a8;margin-top:14px}#d{color:#6f9a93;font-size:11px;margin-top:12px;word-break:break-all}</style>
 <script src="${r['script_url']}"></script></head><body>
 <div class="l">Card number</div><div class="v" id="num"></div>
 <div class="l">CVV</div><div class="v" id="cvv"></div>
-<div id="e"></div>
+<div id="e"></div><div id="d"></div>
 <script>
 var card = ${jsonEncode(r['sudo_card_id'])}, tok = ${jsonEncode(r['token'])}, vault = ${jsonEncode(r['vault_id'])};
+function log(m){ document.getElementById('d').textContent += m + ' | '; }
+window.onerror = function(m){ log('js error: ' + m); };
 function fail(m){ document.getElementById('e').textContent = 'Could not load card details. ' + (m || ''); }
 function go(id, path, sel){
   try {
-    var sp = SecureProxy.create(vault, function(){});
+    var sp = SecureProxy.create(vault, function(st){ try { log(id + ' ' + JSON.stringify(st).slice(0, 140)); } catch(e) {} });
     var q = sp.request({name:id, method:'GET', path:'/cards/'+card+'/secure-data/'+path,
       headers:{'Authorization':'Bearer '+tok}, htmlWrapper:'text', jsonPathSelector:sel, serializers:[]});
     q.render('#'+id, {color:'#ffffff', fontSize:'22px', letterSpacing:'1px'});
@@ -325,59 +327,132 @@ else { go('num','number','data.number'); go('cvv','cvv2','data.cvv2'); }
     );
   }
 
+  Widget _chip() {
+    return Container(
+      width: 44,
+      height: 33,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(7),
+        gradient: const LinearGradient(
+            begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFF5D98B), Color(0xFFC9972B)]),
+      ),
+      child: Stack(
+        children: [
+          Positioned(left: 0, right: 0, top: 15, child: Container(height: 1.3, color: const Color(0x66000000))),
+          Positioned(top: 0, bottom: 0, left: 15, child: Container(width: 1.3, color: const Color(0x66000000))),
+          Positioned(top: 0, bottom: 0, right: 15, child: Container(width: 1.3, color: const Color(0x66000000))),
+        ],
+      ),
+    );
+  }
+
   Widget _cardView() {
     final c = _card;
     final frozen = c?['status'] == 'frozen';
     final colors = frozen
-        ? const [Color(0xFF2B3A38), Color(0xFF4B5F5C), Color(0xFF1B2725)]
-        : const [Color(0xFF0E7A57), Color(0xFF1FE5A0), Color(0xFF0A4A38)];
+        ? const [Color(0xFF26302F), Color(0xFF495B58), Color(0xFF172120)]
+        : const [Color(0xFF052E26), Color(0xFF0B7A5A), Color(0xFF12C48B)];
     final last4 = (c?['last4'] ?? '').toString();
     final name = (FirebaseAuth.instance.currentUser?.displayName ?? '').toUpperCase();
+    Widget ring(double size, double alpha) => Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white.withValues(alpha: alpha), width: 1.5),
+          ),
+        );
     return AspectRatio(
       aspectRatio: 1.586,
       child: Container(
-        padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(24),
           gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
-          boxShadow: [BoxShadow(color: colors[1].withValues(alpha: 0.4), blurRadius: 24, offset: const Offset(0, 10))],
+          boxShadow: [BoxShadow(color: colors[2].withValues(alpha: 0.35), blurRadius: 26, offset: const Offset(0, 12))],
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Text('Mamash', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
-                const Spacer(),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.25), borderRadius: BorderRadius.circular(10)),
-                  child: Text(frozen ? 'FROZEN' : 'VIRTUAL \u2022 NGN',
-                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: Stack(
+            children: [
+              Positioned(right: -60, top: -70, child: ring(230, 0.10)),
+              Positioned(right: -20, top: -30, child: ring(150, 0.10)),
+              Positioned(left: -70, bottom: -90, child: ring(220, 0.07)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(22, 18, 22, 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Text('Mamash Pay',
+                            style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800, letterSpacing: 0.3)),
+                        const Spacer(),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.28), borderRadius: BorderRadius.circular(10)),
+                          child: Text(frozen ? 'FROZEN' : 'VIRTUAL \u2022 NGN',
+                              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        _chip(),
+                        const SizedBox(width: 10),
+                        Icon(Icons.contactless, color: Colors.white.withValues(alpha: 0.85), size: 26),
+                      ],
+                    ),
+                    const Spacer(),
+                    if (c != null)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(_money(c['balance']),
+                              style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800)),
+                          const SizedBox(width: 8),
+                          const Padding(
+                            padding: EdgeInsets.only(bottom: 4),
+                            child: Text('balance', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                          ),
+                        ],
+                      ),
+                    const SizedBox(height: 8),
+                    Text(
+                        '\u2022\u2022\u2022\u2022   \u2022\u2022\u2022\u2022   \u2022\u2022\u2022\u2022   ${last4.isEmpty ? '\u2022\u2022\u2022\u2022' : last4}',
+                        style: const TextStyle(color: Colors.white, fontSize: 18, letterSpacing: 1.5, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 10),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('CARD HOLDER', style: TextStyle(color: Colors.white60, fontSize: 9, letterSpacing: 1)),
+                              Text(name.isEmpty ? 'YOUR NAME' : name,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
+                            ],
+                          ),
+                        ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            const Text('EXPIRES', style: TextStyle(color: Colors.white60, fontSize: 9, letterSpacing: 1)),
+                            Text((c?['expiry'] ?? '\u2022\u2022/\u2022\u2022').toString(),
+                                style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            const Spacer(),
-            if (c != null) ...[
-              const Text('Balance', style: TextStyle(color: Colors.white70, fontSize: 12)),
-              Text(_money(c['balance']), style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 8),
+              ),
             ],
-            Text('\u2022\u2022\u2022\u2022  \u2022\u2022\u2022\u2022  \u2022\u2022\u2022\u2022  ${last4.isEmpty ? '\u2022\u2022\u2022\u2022' : last4}',
-                style: const TextStyle(color: Colors.white, fontSize: 18, letterSpacing: 2, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(name.isEmpty ? 'YOUR NAME' : name,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 1)),
-                ),
-                Text((c?['expiry'] ?? '\u2022\u2022/\u2022\u2022').toString(),
-                    style: const TextStyle(color: Colors.white, fontSize: 13)),
-              ],
-            ),
-          ],
+          ),
         ),
       ),
     );
