@@ -71,6 +71,25 @@ class _AIAssistantPageState extends State<AIAssistantPage> {
     });
   }
 
+  // Shows **bold**, *italic* and "* " bullets as clean text instead of raw symbols.
+  Widget _rich(String raw, TextStyle style) {
+    final text = raw.replaceAllMapped(RegExp(r'^[ \t]*[*-][ \t]+', multiLine: true), (_) => '\u2022 ');
+    final spans = <InlineSpan>[];
+    final re = RegExp(r'\*\*(.+?)\*\*|\*(?!\s)([^*\n]+?)(?<!\s)\*');
+    var last = 0;
+    for (final m in re.allMatches(text)) {
+      if (m.start > last) spans.add(TextSpan(text: text.substring(last, m.start)));
+      if (m.group(1) != null) {
+        spans.add(TextSpan(text: m.group(1), style: const TextStyle(fontWeight: FontWeight.w700)));
+      } else {
+        spans.add(TextSpan(text: m.group(2), style: const TextStyle(fontStyle: FontStyle.italic)));
+      }
+      last = m.end;
+    }
+    if (last < text.length) spans.add(TextSpan(text: text.substring(last)));
+    return Text.rich(TextSpan(style: style, children: spans));
+  }
+
   Future<void> _send() async {
     final text = _controller.text.trim();
     if (text.isEmpty || _typing) return;
@@ -82,7 +101,6 @@ class _AIAssistantPageState extends State<AIAssistantPage> {
     _scrollDown();
 
     final reply = await _reply(text);
-    await Future.delayed(const Duration(milliseconds: 500));
     if (!mounted) return;
     setState(() {
       _messages.add(_Msg(reply, false));
@@ -175,9 +193,9 @@ class _AIAssistantPageState extends State<AIAssistantPage> {
       return 'To change your password, go to Profile, then Security. If you forgot it, use Forgot password on the login screen.';
     }
     if (has(['support', 'help', 'contact', 'call', 'email', 'complaint'])) {
-      return 'You can reach our team at mamashpay0@gmail.com or call +234 813 747 9520. You can also open Profile, then Help & Support.';
+      return 'You can reach our team at support@mamashpay.com or call +234 813 747 9520. You can also open Profile, then Help & Support.';
     }
-    return 'I\'m not sure about that yet. I can help with account numbers, airtime, data, bills, transfers and limits. For anything else, email mamashpay0@gmail.com.';
+    return 'I\'m not sure about that yet. I can help with account numbers, airtime, data, bills, transfers and limits. For anything else, email support@mamashpay.com.';
   }
 
   @override
@@ -342,7 +360,7 @@ class _AIAssistantPageState extends State<AIAssistantPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(m.text, style: const TextStyle(color: _ink, fontSize: 16, height: 1.35)),
+                  _rich(m.text, const TextStyle(color: _ink, fontSize: 16, height: 1.35)),
                   const SizedBox(height: 6),
                   Text(_time(m.time), style: const TextStyle(color: Color(0xFF9AA6BE), fontSize: 12)),
                 ],
