@@ -202,7 +202,7 @@ class _SurveyPageState extends State<SurveyPage> {
       'user_id': uid,
       'transaction_id': 'mp-${DateTime.now().millisecondsSinceEpoch}',
     }).toString();
-    Navigator.push(context, MaterialPageRoute(builder: (_) => FlightWebPage(url: url, title: 'Paid surveys')));
+    Navigator.push(context, MaterialPageRoute(builder: (_) => FlightWebPage(url: url, title: 'Paid surveys', allowBrowser: false)));
   }
 
   Widget _paidSurveysCard() {

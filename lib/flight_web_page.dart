@@ -6,7 +6,8 @@ import 'package:webview_flutter/webview_flutter.dart';
 class FlightWebPage extends StatefulWidget {
   final String url;
   final String title;
-  const FlightWebPage({super.key, required this.url, required this.title});
+  final bool allowBrowser;
+  const FlightWebPage({super.key, required this.url, required this.title, this.allowBrowser = true});
 
   @override
   State<FlightWebPage> createState() => _FlightWebPageState();
@@ -77,6 +78,7 @@ class _FlightWebPageState extends State<FlightWebPage> {
           ),
           actions: [
             IconButton(tooltip: 'Reload', icon: const Icon(Icons.refresh), onPressed: () => _c.reload()),
+            if (widget.allowBrowser)
             IconButton(
               tooltip: 'Open in browser',
               icon: const Icon(Icons.open_in_browser),
