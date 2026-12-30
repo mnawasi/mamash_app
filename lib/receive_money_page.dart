@@ -105,6 +105,14 @@ class _ReceiveMoneyPageState extends State<ReceiveMoneyPage> {
     );
   }
 
+  // Plain text, so any phone camera or QR app shows it as readable details.
+  String get _qrText {
+    final name = _name.isEmpty ? 'Mamash Pay user' : _name.toUpperCase();
+    return 'Mamash Pay - Your money without borders\n'
+        'Account name: $name\n'
+        'Account number: $_account';
+  }
+
   Widget _qrCard() {
     return Container(
       width: double.infinity,
@@ -123,9 +131,9 @@ class _ReceiveMoneyPageState extends State<ReceiveMoneyPage> {
               borderRadius: BorderRadius.circular(18),
             ),
             child: QrImageView(
-              data: _account,
+              data: _qrText,
               version: QrVersions.auto,
-              size: 200,
+              size: 220,
               backgroundColor: Colors.white,
             ),
           ),
