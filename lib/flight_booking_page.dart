@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase, PostgrestException;
-import 'flight_web_page.dart';
 import 'country_config.dart';
 import 'mamash_db.dart';
 import 'receipt_page.dart';
@@ -112,17 +111,9 @@ class _FlightRequestPageState extends State<FlightRequestPage> {
     if (pin == null || !mounted) return;
     setState(() => _busy = true);
     try {
-      final res = await Supabase.instance.client.rpc('pay_flight', params: {
+      final res = await Supabase.instance.client.rpc('pay_flight_quote', params: {
         'p_pin': pin,
-        'p_from': widget.offer['from'],
-        'p_to': widget.offer['to'],
-        'p_date': _ymd(widget.depart),
-        'p_return': widget.ret == null ? null : _ymd(widget.ret!),
-        'p_n': widget.offer['n'],
-        'p_cabin': widget.cabin,
-        'p_adults': widget.adults,
-        'p_children': widget.children,
-        'p_trip': widget.tripType,
+        'p_quote': widget.offer['quote_id'],
         'p_passengers': names,
         'p_phone': _phone.text.trim(),
         'p_note': _note.text.trim(),
@@ -253,7 +244,7 @@ class _FlightRequestPageState extends State<FlightRequestPage> {
             ),
           ),
           const SizedBox(height: 10),
-          const Text('The fare is taken from your wallet when you tap Pay.',
+          const Text('The total (fare and service fee) is taken from your wallet when you tap Pay. Your ticket is issued after payment. If we cannot issue it, the money goes back to your wallet.',
               textAlign: TextAlign.center, style: TextStyle(color: _muted, fontSize: 12.5)),
         ],
       ),
@@ -323,6 +314,8 @@ class _FlightResultsPageState extends State<FlightResultsPage> {
       'adults': widget.adults,
       'children': widget.children,
       'trip': widget.tripType,
+      'from_name': widget.from,
+      'to_name': widget.to,
     });
     final d = r.data;
     if (d is! Map || d['ok'] != true) {
@@ -332,69 +325,24 @@ class _FlightResultsPageState extends State<FlightResultsPage> {
   }
 
   Future<void> _openBooking(Map<String, dynamic> o) async {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const Center(child: CircularProgressIndicator(color: _green)),
-    );
-    var links = <Map<String, dynamic>>[];
-    String? err;
-    try {
-      final r = await Supabase.instance.client.functions
-          .invoke('flight-link', body: {'ignav_id': o['ignav_id']});
-      final d = r.data;
-      if (d is Map && d['ok'] == true) {
-        links = [for (final e in (d['links'] as List)) Map<String, dynamic>.from(e as Map)];
-      } else {
-        err = (d is Map ? d['error'] : null)?.toString();
-      }
-    } catch (_) {}
-    if (!mounted) return;
-    Navigator.of(context).pop();
-    if (links.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(err ?? 'Could not get the booking link. Please try again.')));
+    if ('${o['quote_id'] ?? ''}'.isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('This fare cannot be booked. Please search again.')));
       return;
     }
-    await showModalBottomSheet(
-      context: context,
-      backgroundColor: _panel,
-      isScrollControlled: true,
-      builder: (_) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
-          children: [
-            const Text("Book on the airline's website",
-                style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 4),
-            const Text('You complete the booking inside Mamash. Payment is made on the seller\'s secure page, not from your wallet.',
-                style: TextStyle(color: _muted, fontSize: 13)),
-            const SizedBox(height: 10),
-            for (final l in links)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.open_in_new, color: _green),
-                title: Text('${l['provider']}',
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-                subtitle: Text(
-                    '${l['label']}${'${l['fare'] ?? ''}'.isEmpty ? '' : ' - ${l['fare']}'}',
-                    style: const TextStyle(color: _muted)),
-                trailing: l['amount'] == null
-                    ? null
-                    : Text('${_sym(l['currency'])}${_fmtMoney(l['amount'] as num)}',
-                        style: const TextStyle(color: _green, fontWeight: FontWeight.w800)),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => FlightWebPage(url: '${l['url']}', title: '${l['provider']}'),
-                    ),
-                  );
-                },
-              ),
-          ],
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => FlightRequestPage(
+          offer: o,
+          tripType: widget.tripType,
+          from: widget.from,
+          to: widget.to,
+          depart: widget.depart,
+          ret: widget.ret,
+          adults: widget.adults,
+          children: widget.children,
+          cabin: widget.cabin,
         ),
       ),
     );
