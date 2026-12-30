@@ -185,17 +185,18 @@ class _CardsPageState extends State<CardsPage> {
 <div class="l">CVV</div><div class="v" id="cvv"></div>
 <div id="e"></div>
 <script>
-try {
-  var show = VGSShow.create(${jsonEncode(r['vault_id'])}, function(){});
-  var card = ${jsonEncode(r['sudo_card_id'])}, tok = ${jsonEncode(r['token'])};
-  function go(id, path, sel){
-    var q = show.request({name:id, method:'GET', path:'/cards/'+card+'/secure-data/'+path,
-      headers:{'Authorization':'Bearer '+tok}, htmlWrapper:'text', jsonPathSelector:sel});
+var card = ${jsonEncode(r['sudo_card_id'])}, tok = ${jsonEncode(r['token'])}, vault = ${jsonEncode(r['vault_id'])};
+function fail(m){ document.getElementById('e').textContent = 'Could not load card details. ' + (m || ''); }
+function go(id, path, sel){
+  try {
+    var sp = SecureProxy.create(vault, function(){});
+    var q = sp.request({name:id, method:'GET', path:'/cards/'+card+'/secure-data/'+path,
+      headers:{'Authorization':'Bearer '+tok}, htmlWrapper:'text', jsonPathSelector:sel, serializers:[]});
     q.render('#'+id, {color:'#ffffff', fontSize:'22px', letterSpacing:'1px'});
-  }
-  go('num','number','data.number');
-  go('cvv','cvv2','data.cvv2');
-} catch(err){ document.getElementById('e').textContent = 'Could not load card details.'; }
+  } catch(err){ fail(String(err && err.message || err)); }
+}
+if (typeof SecureProxy === 'undefined') { fail('(viewer script did not load)'); }
+else { go('num','number','data.number'); go('cvv','cvv2','data.cvv2'); }
 </script></body></html>''';
     final ctl = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
