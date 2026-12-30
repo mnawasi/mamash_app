@@ -9,7 +9,9 @@ import 'country_config.dart';
 import 'send_common.dart';
 
 class TransferMamashPage extends StatefulWidget {
-  const TransferMamashPage({super.key});
+  // Set when the user scans a Mamash QR code: the account is filled in and checked at once.
+  final String? initialAccount;
+  const TransferMamashPage({super.key, this.initialAccount});
 
   @override
   State<TransferMamashPage> createState() => _TransferMamashPageState();
@@ -34,6 +36,14 @@ class _TransferMamashPageState extends State<TransferMamashPage> {
     loadUserCountry().then((c) {
       if (mounted) setState(() => _country = c);
     });
+    final pre = widget.initialAccount;
+    if (pre != null && pre.isNotEmpty) {
+      _mode = 0;
+      _recipient.text = pre;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _onChanged(pre);
+      });
+    }
   }
 
   @override

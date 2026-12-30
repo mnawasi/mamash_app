@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'transfer_mamash_page.dart';
 
 class ScanPage extends StatefulWidget {
   const ScanPage({super.key});
@@ -16,9 +17,28 @@ class _ScanPageState extends State<ScanPage> {
   static const Color _bgDark = Color(0xFF121212);
   static const Color _accentGreen = Color(0xFF1DBF8A);
 
+  bool _opened = false;
+
+  // A Mamash QR holds "Mamash Pay ... Account number: 1234567890". Older codes held only the number.
+  String? _mamashAccount(String v) {
+    final m = RegExp(r'Mamash Pay[\s\S]*?Account number:\s*(\d{8,12})').firstMatch(v);
+    if (m != null) return m.group(1);
+    final bare = v.trim();
+    return RegExp(r'^\d{8,12}$').hasMatch(bare) ? bare : null;
+  }
+
   void _onDetect(BarcodeCapture capture) {
+    if (_opened) return;
     final barcode = capture.barcodes.firstOrNull;
     final value = barcode?.rawValue;
+    final account = value == null ? null : _mamashAccount(value);
+    if (account != null) {
+      _opened = true;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => TransferMamashPage(initialAccount: account)),
+      );
+      return;
+    }
     if (value != null && value != _lastScanned) {
       setState(() => _lastScanned = value);
       _showScanResult(value);
