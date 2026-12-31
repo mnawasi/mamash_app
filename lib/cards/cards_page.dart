@@ -179,7 +179,7 @@ class _CardsPageState extends State<CardsPage> {
     if (r == null || !mounted) return;
     final page = '''<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>body{background:#08201D;color:#fff;font-family:sans-serif;margin:0;padding:18px}
-.l{color:#9CC7C0;font-size:13px;margin-top:16px}.v{font-size:22px;letter-spacing:1px;min-height:36px}.v iframe{height:34px;width:100%;border:0}#e{color:#ffb4a8;margin-top:14px}#d{color:#6f9a93;font-size:11px;margin-top:12px;word-break:break-all}</style>
+.l{color:#9CC7C0;font-size:13px;margin-top:16px}.v{background:#E8F3F1;border-radius:10px;padding:0 12px;font-size:22px;min-height:36px}.v iframe{height:34px;width:100%;border:0}#e{color:#ffb4a8;margin-top:14px}#d{color:#6f9a93;font-size:11px;margin-top:12px;word-break:break-all}</style>
 <script src="${r['script_url']}"></script></head><body>
 <div class="l">Card number</div><div class="v" id="num"></div>
 <div class="l">CVV</div><div class="v" id="cvv"></div>
@@ -191,14 +191,15 @@ window.onerror = function(m){ log('js error: ' + m); };
 function fail(m){ document.getElementById('e').textContent = 'Could not load card details. ' + (m || ''); }
 function go(id, path, sel){
   try {
-    var sp = SecureProxy.create(vault, function(st){ try { log(id + ' ' + JSON.stringify(st).slice(0, 140)); } catch(e) {} });
+    var sp = SecureProxy.create(vault);
     var q = sp.request({name:id, method:'GET', path:'/cards/'+card+'/secure-data/'+path,
       headers:{'Authorization':'Bearer '+tok}, htmlWrapper:'text', jsonPathSelector:sel, serializers:[]});
-    q.render('#'+id, {color:'#ffffff', fontSize:'22px', letterSpacing:'1px'});
+    q.render('#'+id); log(id + ' render called');
   } catch(err){ fail(String(err && err.message || err)); }
 }
 if (typeof SecureProxy === 'undefined') { fail('(viewer script did not load)'); }
 else { go('num','number','data.number'); go('cvv','cvv2','data.cvv2'); }
+setTimeout(function(){ log('viewer-v2 after 3s: iframes num=' + document.querySelectorAll('#num iframe').length + ' cvv=' + document.querySelectorAll('#cvv iframe').length + ' tokenLen=' + String(tok).length + ' vault=' + vault + ' origin=' + location.origin); }, 3000);
 </script></body></html>''';
     final ctl = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
