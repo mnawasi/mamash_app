@@ -3,7 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'finance/finance_common.dart';
 import 'finance/savings_common.dart' show configFor;
 import 'mamash_db.dart';
-import 'flight_web_page.dart';
+import 'in_app_web_page.dart';
 
 class SurveyPage extends StatefulWidget {
   const SurveyPage({super.key});
@@ -202,7 +202,7 @@ class _SurveyPageState extends State<SurveyPage> {
       'user_id': uid,
       'transaction_id': 'mp-${DateTime.now().millisecondsSinceEpoch}',
     }).toString();
-    Navigator.push(context, MaterialPageRoute(builder: (_) => FlightWebPage(url: url, title: 'Paid surveys', allowBrowser: false)));
+    Navigator.push(context, MaterialPageRoute(builder: (_) => InAppWebPage(url: url, title: 'Paid surveys')));
   }
 
   Widget _paidSurveysCard() {
@@ -252,7 +252,7 @@ class _SurveyPageState extends State<SurveyPage> {
             icon: const Icon(Icons.arrow_back, color: Colors.white),
           ),
           const Text(
-            'Customer Feedback Survey',
+            'Surveys',
             style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600),
           ),
         ],

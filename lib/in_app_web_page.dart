@@ -1,19 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
-// Opens an airline or booking-site page inside the app so the user never leaves Mamash.
-class FlightWebPage extends StatefulWidget {
+// Opens a web page inside the app so the user never leaves Mamash (no way out to a browser).
+class InAppWebPage extends StatefulWidget {
   final String url;
   final String title;
-  final bool allowBrowser;
-  const FlightWebPage({super.key, required this.url, required this.title, this.allowBrowser = true});
+  const InAppWebPage({super.key, required this.url, required this.title});
 
   @override
-  State<FlightWebPage> createState() => _FlightWebPageState();
+  State<InAppWebPage> createState() => _InAppWebPageState();
 }
 
-class _FlightWebPageState extends State<FlightWebPage> {
+class _InAppWebPageState extends State<InAppWebPage> {
   static const Color _bg = Color(0xFF050A0D);
   static const Color _green = Color(0xFF16C784);
 
@@ -78,12 +76,6 @@ class _FlightWebPageState extends State<FlightWebPage> {
           ),
           actions: [
             IconButton(tooltip: 'Reload', icon: const Icon(Icons.refresh), onPressed: () => _c.reload()),
-            if (widget.allowBrowser)
-            IconButton(
-              tooltip: 'Open in browser',
-              icon: const Icon(Icons.open_in_browser),
-              onPressed: () => launchUrl(Uri.parse(widget.url), mode: LaunchMode.externalApplication),
-            ),
           ],
         ),
         body: Column(
