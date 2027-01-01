@@ -188,21 +188,31 @@ class _CardsPageState extends State<CardsPage> {
 var card = ${jsonEncode(r['sudo_card_id'])}, tok = ${jsonEncode(r['token'])}, vault = ${jsonEncode(r['vault_id'])}, probe = ${jsonEncode(r['probe'])};
 function log(m){ document.getElementById('d').textContent += m + ' | '; }
 window.onerror = function(m){ log('js error: ' + m); };
+var mcount = 0;
+window.addEventListener('message', function(e){ if (mcount++ < 12) { var d = ''; try { d = typeof e.data === 'string' ? e.data : JSON.stringify(e.data); } catch(x) {} log('msg ' + String(e.origin || '?').replace('https://', '') + ' ' + d.slice(0, 90)); } });
+['error','warn'].forEach(function(k){ var o = console[k]; console[k] = function(){ try { log(k + ': ' + Array.prototype.slice.call(arguments).join(' ').slice(0, 140)); } catch(x) {} if (o) o.apply(console, arguments); }; });
 function fail(m){ document.getElementById('e').textContent = 'Could not load card details. ' + (m || ''); }
 function go(id, path, sel){
   try {
     var sp = SecureProxy.create(vault);
     var q = sp.request({name:id, method:'GET', path:'/cards/'+card+'/secure-data/'+path,
       headers:{'Authorization':'Bearer '+tok}, htmlWrapper:'text', jsonPathSelector:sel, serializers:[]});
-    q.render('#'+id); log(id + ' render called');
+    q.render('#'+id); log(id + ' render called; sp=' + Object.keys(sp).join(',') + ' q=' + Object.keys(q).join(','));
   } catch(err){ fail(String(err && err.message || err)); }
 }
 if (typeof SecureProxy === 'undefined') { fail('(viewer script did not load)'); }
 else { go('num','number','data.number'); go('cvv','cvv2','data.cvv2'); }
-setTimeout(function(){ log('viewer-v2 after 3s: iframes num=' + document.querySelectorAll('#num iframe').length + ' cvv=' + document.querySelectorAll('#cvv iframe').length + ' tokenLen=' + String(tok).length + ' vault=' + vault + ' probe=' + JSON.stringify(probe) + ' origin=' + location.origin); }, 3000);
+setTimeout(function(){ log('viewer-v2 after 3s: iframes num=' + document.querySelectorAll('#num iframe').length + ' cvv=' + document.querySelectorAll('#cvv iframe').length + ' tokenLen=' + String(tok).length + ' vault=' + vault + ' probe=' + JSON.stringify(probe) + ' origin=' + location.origin + ' viewer-v3 frames=' + Array.prototype.map.call(document.querySelectorAll('iframe'), function(f){ return f.src.slice(0, 90); }).join(' ; ')); }, 3000);
 </script></body></html>''';
+    final dbg = ValueNotifier<String>('');
+    void note(String t) => dbg.value = '${dbg.value}$t | ';
     final ctl = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setOnConsoleMessage((m) => note('console ${m.level.name}: ${m.message}'))
+      ..setNavigationDelegate(NavigationDelegate(
+        onWebResourceError: (e) => note('res-error ${e.errorCode} ${e.description} main=${e.isForMainFrame}'),
+        onHttpError: (e) => note('http ${e.response?.statusCode} ${e.request?.uri}'),
+      ))
       ..setBackgroundColor(const Color(0xFF08201D))
       ..loadHtmlString(page, baseUrl: 'https://bbzxtsosmbspcppjqcii.supabase.co');
     if (!mounted) return;
@@ -211,7 +221,7 @@ setTimeout(function(){ log('viewer-v2 after 3s: iframes num=' + document.querySe
       backgroundColor: _panel,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (_) => SizedBox(
-        height: 330,
+        height: 470,
         child: Column(
           children: [
             const SizedBox(height: 14),
@@ -219,6 +229,16 @@ setTimeout(function(){ log('viewer-v2 after 3s: iframes num=' + document.querySe
                 style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
             Text('Expires ${card['expiry'] ?? '--/--'}', style: const TextStyle(color: Color(0xFFB5D4D0))),
             Expanded(child: WebViewWidget(controller: ctl)),
+            ValueListenableBuilder<String>(
+              valueListenable: dbg,
+              builder: (context, v, child) => SizedBox(
+                height: 70,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  child: Text(v, style: const TextStyle(color: Color(0xFF6F9A93), fontSize: 10)),
+                ),
+              ),
+            ),
           ],
         ),
       ),
