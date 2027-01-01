@@ -185,7 +185,7 @@ class _CardsPageState extends State<CardsPage> {
 <div class="l">CVV</div><div class="v" id="cvv"></div>
 <div id="e"></div><div id="d"></div>
 <script>
-var card = ${jsonEncode(r['sudo_card_id'])}, tok = ${jsonEncode(r['token'])}, vault = ${jsonEncode(r['vault_id'])};
+var card = ${jsonEncode(r['sudo_card_id'])}, tok = ${jsonEncode(r['token'])}, vault = ${jsonEncode(r['vault_id'])}, probe = ${jsonEncode(r['probe'])};
 function log(m){ document.getElementById('d').textContent += m + ' | '; }
 window.onerror = function(m){ log('js error: ' + m); };
 function fail(m){ document.getElementById('e').textContent = 'Could not load card details. ' + (m || ''); }
@@ -199,7 +199,7 @@ function go(id, path, sel){
 }
 if (typeof SecureProxy === 'undefined') { fail('(viewer script did not load)'); }
 else { go('num','number','data.number'); go('cvv','cvv2','data.cvv2'); }
-setTimeout(function(){ log('viewer-v2 after 3s: iframes num=' + document.querySelectorAll('#num iframe').length + ' cvv=' + document.querySelectorAll('#cvv iframe').length + ' tokenLen=' + String(tok).length + ' vault=' + vault + ' origin=' + location.origin); }, 3000);
+setTimeout(function(){ log('viewer-v2 after 3s: iframes num=' + document.querySelectorAll('#num iframe').length + ' cvv=' + document.querySelectorAll('#cvv iframe').length + ' tokenLen=' + String(tok).length + ' vault=' + vault + ' probe=' + JSON.stringify(probe) + ' origin=' + location.origin); }, 3000);
 </script></body></html>''';
     final ctl = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
