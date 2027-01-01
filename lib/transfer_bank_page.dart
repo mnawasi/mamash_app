@@ -67,10 +67,15 @@ class _TransferBankPageState extends State<TransferBankPage> {
   bool _resolving = false;
   bool _sending = false;
   String _lastKey = '';
+  bool _detecting = false;
+  bool _bankAuto = false;
+  String? _pickedCode;
+  List<Map<String, String>> _matches = [];
 
   bool get _live => _country.name == 'Nigeria';
   List<String> get _bankNames => _live ? _ngBanks.map((b) => b['name']!).toList() : _spec.banks;
   String? get _bankCode {
+    if (_bank != null && _pickedCode != null) return _pickedCode;
     for (final b in _ngBanks) {
       if (b['name'] == _bank) return b['code'];
     }
@@ -127,18 +132,27 @@ class _TransferBankPageState extends State<TransferBankPage> {
   Future<void> _resolve() async {
     if (!_live || _ctrls.isEmpty) return;
     final acct = _ctrls.first.text;
-    final code = _bankCode;
-    if (code == null || acct.length != 10) {
+    if (acct.length != 10) {
       _lastKey = '';
-      if (_acctName != null || _acctErr != null || _resolving) {
+      final stale = _acctName != null || _acctErr != null || _resolving || _detecting || _matches.isNotEmpty || _bankAuto;
+      if (stale) {
         setState(() {
           _acctName = null;
           _acctErr = null;
           _resolving = false;
+          _detecting = false;
+          _matches = [];
+          if (_bankAuto) {
+            _bank = null;
+            _pickedCode = null;
+            _bankAuto = false;
+          }
         });
       }
       return;
     }
+    final code = _bankCode;
+    if (code == null) return _detect(acct);
     final key = '$code:$acct';
     if (key == _lastKey) return;
     _lastKey = key;
@@ -157,6 +171,46 @@ class _TransferBankPageState extends State<TransferBankPage> {
         _acctErr = '${r['error'] ?? 'We could not verify that account.'}';
       }
     });
+  }
+
+  Future<void> _detect(String acct) async {
+    final key = 'detect:$acct';
+    if (key == _lastKey) return;
+    _lastKey = key;
+    setState(() {
+      _detecting = true;
+      _matches = [];
+      _acctName = null;
+      _acctErr = null;
+    });
+    final r = await _call({'action': 'detect', 'account_number': acct});
+    if (!mounted || key != _lastKey) return;
+    final list = <Map<String, String>>[];
+    for (final m in (r['matches'] as List? ?? const [])) {
+      if (m is Map) {
+        list.add({'name': '${m['name']}', 'code': '${m['code']}', 'account_name': '${m['account_name']}'});
+      }
+    }
+    setState(() {
+      _detecting = false;
+      _matches = list;
+      if (r['ok'] != true) {
+        _acctErr = '${r['error'] ?? 'Could not look up the bank. Choose your bank below.'}';
+      } else if (list.isEmpty) {
+        _acctErr = 'We could not find this account. Choose your bank below.';
+      } else if (list.length == 1) {
+        _useMatch(list.first);
+      }
+    });
+  }
+
+  void _useMatch(Map<String, String> m) {
+    _bank = m['name'];
+    _pickedCode = m['code'];
+    _bankAuto = true;
+    _acctName = m['account_name'];
+    _acctErr = null;
+    _lastKey = '${m['code']}:${_ctrls.first.text}';
   }
 
   @override
@@ -249,13 +303,76 @@ class _TransferBankPageState extends State<TransferBankPage> {
         SendBanner(
           icon: Icons.account_balance,
           title: 'Send to a bank account',
-          subtitle: 'Choose the bank, enter the account details and an amount.',
+          subtitle: 'Enter the account number, confirm the bank and add an amount.',
         ),
         SendPanel(
           title: 'Bank details',
           icon: Icons.account_balance_outlined,
           child: Column(
             children: [
+              for (int i = 0; i < _spec.fields.length; i++) ...[
+                if (i > 0) const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(_spec.fields[i].label, style: const TextStyle(color: Color(0xFFB5C4DA), fontSize: 13)),
+                  ),
+                ),
+                SendField(
+                  controller: _ctrls[i],
+                  hint: _spec.fields[i].hint,
+                  icon: Icons.pin_outlined,
+                  keyboard: TextInputType.number,
+                  formatters: [FilteringTextInputFormatter.digitsOnly],
+                  maxLength: _spec.fields[i].max,
+                ),
+              ],
+              if (_live && _detecting)
+                const Padding(
+                  padding: EdgeInsets.only(top: 10),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('Finding your bank...', style: TextStyle(color: Colors.white54, fontSize: 14)),
+                  ),
+                ),
+              if (_live && _matches.length > 1) ...[
+                const SizedBox(height: 10),
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('Which bank is it?', style: TextStyle(color: Color(0xFFB5C4DA), fontSize: 13)),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final m in _matches)
+                      GestureDetector(
+                        onTap: () => setState(() => _useMatch(m)),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: _pickedCode == m['code'] ? const Color(0x331FE5A0) : SendTheme.inner,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                                color: _pickedCode == m['code'] ? const Color(0xFF1FE5A0) : SendTheme.innerLine),
+                          ),
+                          child: Text('${m['name']}',
+                              style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w600)),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 12),
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: 6),
+                  child: Text('Bank', style: TextStyle(color: Color(0xFFB5C4DA), fontSize: 13)),
+                ),
+              ),
               GestureDetector(
                 onTap: () async {
                   if (_live && _ngBanks.isEmpty) {
@@ -267,6 +384,10 @@ class _TransferBankPageState extends State<TransferBankPage> {
                   if (b != null) {
                     setState(() {
                       _bank = b;
+                      _pickedCode = null;
+                      _bankAuto = false;
+                      _matches = [];
+                      _detecting = false;
                       _lastKey = '';
                     });
                     _resolve();
@@ -293,24 +414,6 @@ class _TransferBankPageState extends State<TransferBankPage> {
                   ),
                 ),
               ),
-              for (int i = 0; i < _spec.fields.length; i++) ...[
-                const SizedBox(height: 10),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Text(_spec.fields[i].label, style: const TextStyle(color: Color(0xFFB5C4DA), fontSize: 13)),
-                  ),
-                ),
-                SendField(
-                  controller: _ctrls[i],
-                  hint: _spec.fields[i].hint,
-                  icon: Icons.pin_outlined,
-                  keyboard: TextInputType.number,
-                  formatters: [FilteringTextInputFormatter.digitsOnly],
-                  maxLength: _spec.fields[i].max,
-                ),
-              ],
               if (_live && (_resolving || _acctName != null || _acctErr != null)) ...[
                 const SizedBox(height: 10),
                 Align(
