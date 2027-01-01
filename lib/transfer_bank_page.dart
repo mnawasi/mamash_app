@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'country_config.dart';
-import 'pay_service.dart';
+import 'receipt_page.dart';
 import 'send_common.dart';
+import 'tx_pin.dart';
 
 class TransferBankPage extends StatefulWidget {
   const TransferBankPage({super.key});
@@ -59,6 +61,21 @@ class _TransferBankPageState extends State<TransferBankPage> {
   List<TextEditingController> _ctrls = [];
   final _narration = TextEditingController();
   int? _amount;
+  List<Map<String, String>> _ngBanks = [];
+  String? _acctName;
+  String? _acctErr;
+  bool _resolving = false;
+  bool _sending = false;
+  String _lastKey = '';
+
+  bool get _live => _country.name == 'Nigeria';
+  List<String> get _bankNames => _live ? _ngBanks.map((b) => b['name']!).toList() : _spec.banks;
+  String? get _bankCode {
+    for (final b in _ngBanks) {
+      if (b['name'] == _bank) return b['code'];
+    }
+    return null;
+  }
 
   _BankSpec get _spec => _specs[_country.name] ?? _specs['Nigeria']!;
 
@@ -66,8 +83,11 @@ class _TransferBankPageState extends State<TransferBankPage> {
   void initState() {
     super.initState();
     _applyCountry(_country);
+    _loadBanks();
     loadUserCountry().then((c) {
-      if (mounted) setState(() => _applyCountry(c));
+      if (!mounted) return;
+      setState(() => _applyCountry(c));
+      _loadBanks();
     });
   }
 
@@ -78,6 +98,65 @@ class _TransferBankPageState extends State<TransferBankPage> {
     _country = c;
     _bank = null;
     _ctrls = List.generate(_spec.fields.length, (_) => TextEditingController());
+    _acctName = null;
+    _acctErr = null;
+    _lastKey = '';
+    if (_live && _ctrls.isNotEmpty) _ctrls.first.addListener(_resolve);
+  }
+
+  Future<Map<String, dynamic>> _call(Map<String, dynamic> body) async {
+    try {
+      final res = await Supabase.instance.client.functions.invoke('bank-api', body: body);
+      final d = res.data;
+      if (d is Map) return Map<String, dynamic>.from(d);
+    } catch (_) {}
+    return {'ok': false, 'error': 'Could not reach the server. Check your connection and try again.'};
+  }
+
+  Future<void> _loadBanks() async {
+    if (!_live || _ngBanks.isNotEmpty) return;
+    final r = await _call({'action': 'banks'});
+    if (!mounted || r['ok'] != true) return;
+    final list = <Map<String, String>>[];
+    for (final b in (r['banks'] as List? ?? const [])) {
+      if (b is Map) list.add({'name': '${b['name']}', 'code': '${b['code']}'});
+    }
+    setState(() => _ngBanks = list);
+  }
+
+  Future<void> _resolve() async {
+    if (!_live || _ctrls.isEmpty) return;
+    final acct = _ctrls.first.text;
+    final code = _bankCode;
+    if (code == null || acct.length != 10) {
+      _lastKey = '';
+      if (_acctName != null || _acctErr != null || _resolving) {
+        setState(() {
+          _acctName = null;
+          _acctErr = null;
+          _resolving = false;
+        });
+      }
+      return;
+    }
+    final key = '$code:$acct';
+    if (key == _lastKey) return;
+    _lastKey = key;
+    setState(() {
+      _resolving = true;
+      _acctName = null;
+      _acctErr = null;
+    });
+    final r = await _call({'action': 'resolve', 'bank_code': code, 'account_number': acct});
+    if (!mounted || key != _lastKey) return;
+    setState(() {
+      _resolving = false;
+      if (r['ok'] == true) {
+        _acctName = '${r['account_name']}';
+      } else {
+        _acctErr = '${r['error'] ?? 'We could not verify that account.'}';
+      }
+    });
   }
 
   @override
@@ -105,6 +184,17 @@ class _TransferBankPageState extends State<TransferBankPage> {
       return _msg('Minimum amount is ${_country.symbol}${fmtNumber(minAmount(_country))}');
     }
 
+    double fee = 0;
+    if (_live) {
+      if (_bankCode == null) return _msg('Choose a bank');
+      if (_resolving) return _msg('Checking the account. Please wait a moment.');
+      if (_acctName == null) return _msg(_acctErr ?? 'Enter the account number so we can verify the account name');
+      final q = await _call({'action': 'quote', 'amount': amt});
+      if (!mounted) return;
+      if (q['ok'] != true) return _msg('${q['error'] ?? 'Could not get the fee. Please try again.'}');
+      fee = (q['fee'] as num?)?.toDouble() ?? 0;
+    }
+
     final details = <String>[];
     for (int i = 0; i < _spec.fields.length; i++) {
       details.add('${_spec.fields[i].label}: ${_ctrls[i].text}');
@@ -112,7 +202,9 @@ class _TransferBankPageState extends State<TransferBankPage> {
     final ok = await confirmSend(context, 'Confirm bank transfer', [
       'Bank: $_bank',
       ...details,
+      if (_live && _acctName != null) 'Account name: $_acctName',
       'Amount: ${_country.symbol}${fmtNumber(amt)} ${_country.currencyCode}',
+      if (fee > 0) 'Fee: ${_country.symbol}${fmtNumber(fee)}',
       if (_narration.text.trim().isNotEmpty) 'Narration: ${_narration.text.trim()}',
       '',
       'Check the details carefully. Bank transfers can\'t be undone.',
@@ -121,27 +213,31 @@ class _TransferBankPageState extends State<TransferBankPage> {
   }
 
   Future<void> _send() async {
-    if (_country.name != 'Nigeria') {
+    if (!_live) {
       _msg('Bank transfers to ${_country.name} are coming soon');
       return;
     }
     final amt = _amount;
-    if (amt == null) return;
-    final details = <String, String>{'Bank': _bank ?? ''};
-    for (int i = 0; i < _spec.fields.length; i++) {
-      details[_spec.fields[i].label] = _ctrls[i].text;
+    final code = _bankCode;
+    if (amt == null || code == null || _sending) return;
+    final pin = await askTxPin(context);
+    if (pin == null || !mounted) return;
+    setState(() => _sending = true);
+    final r = await _call({
+      'action': 'send',
+      'pin': pin,
+      'amount': amt,
+      'bank_code': code,
+      'account_number': _ctrls.first.text,
+      'narration': _narration.text.trim(),
+    });
+    if (!mounted) return;
+    setState(() => _sending = false);
+    if (r['ok'] == true) {
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => PaymentReceiptPage(data: r)));
+    } else {
+      _msg('${r['error'] ?? 'The transfer could not be completed. Please try again.'}');
     }
-    final narration = _narration.text.trim();
-    if (narration.isNotEmpty) details['Narration'] = narration;
-    await payService(
-      context,
-      kind: 'bank',
-      title: 'Transfer to ${_bank ?? 'bank'}',
-      subtitle: _ctrls.isEmpty ? '' : _ctrls.first.text,
-      amount: amt,
-      currency: _country.currencyCode,
-      details: details,
-    );
   }
 
   @override
@@ -162,8 +258,19 @@ class _TransferBankPageState extends State<TransferBankPage> {
             children: [
               GestureDetector(
                 onTap: () async {
-                  final b = await pickFromList(context, 'Choose a bank', _spec.banks);
-                  if (b != null) setState(() => _bank = b);
+                  if (_live && _ngBanks.isEmpty) {
+                    _msg('Loading banks. Please try again in a moment.');
+                    _loadBanks();
+                    return;
+                  }
+                  final b = await pickFromList(context, 'Choose a bank', _bankNames);
+                  if (b != null) {
+                    setState(() {
+                      _bank = b;
+                      _lastKey = '';
+                    });
+                    _resolve();
+                  }
                 },
                 child: Container(
                   height: 54,
@@ -204,6 +311,22 @@ class _TransferBankPageState extends State<TransferBankPage> {
                   maxLength: _spec.fields[i].max,
                 ),
               ],
+              if (_live && (_resolving || _acctName != null || _acctErr != null)) ...[
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    _resolving ? 'Checking account...' : (_acctName ?? _acctErr ?? ''),
+                    style: TextStyle(
+                      color: _acctName != null
+                          ? const Color(0xFF1FE5A0)
+                          : (_resolving ? Colors.white54 : const Color(0xFFFFB4A8)),
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -224,7 +347,7 @@ class _TransferBankPageState extends State<TransferBankPage> {
           ),
         ),
         const SizedBox(height: 4),
-        SendButton(label: 'Continue', icon: Icons.send, onTap: _continue),
+        SendButton(label: _sending ? 'Sending...' : 'Continue', icon: Icons.send, onTap: _continue),
       ],
     );
   }

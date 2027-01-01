@@ -437,7 +437,7 @@ class PaymentReceiptPage extends StatelessWidget {
                       child: Icon(_pending ? Icons.schedule : Icons.check_rounded, color: _green, size: 34),
                     ),
                     const SizedBox(height: 12),
-                    Text(_pending ? 'Order Submitted' : 'Payment Successful',
+                    Text(_pending ? (data['kind'] == 'bank' ? 'Transfer Processing' : 'Order Submitted') : 'Payment Successful',
                         style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 4),
                     Text('${data['title']}',
