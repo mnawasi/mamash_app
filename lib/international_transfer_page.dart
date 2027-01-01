@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'confirm_sheet.dart';
 import 'pay_service.dart';
 import 'country_config.dart';
-import 'send_common.dart' show loadUserCountry;
+import 'send_common.dart' show loadUserCountry, pickFromList;
 import 'transaction_history_page.dart';
 import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class InternationalTransferPage extends StatefulWidget {
   const InternationalTransferPage({super.key});
@@ -87,7 +88,13 @@ class _InternationalTransferPageState extends State<InternationalTransferPage> {
       setState(() {
         _from = c;
         _dest = _avail.first;
+        _onDestChanged();
       });
+      _loadBanks();
+    });
+    _account.addListener(_resolve);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _loadBanks();
     });
   }
   final _name = TextEditingController();
@@ -95,11 +102,119 @@ class _InternationalTransferPageState extends State<InternationalTransferPage> {
   final _bank = TextEditingController();
   final _amount = TextEditingController();
 
+  // ---- bank list + account-name lookup ----
+  static const _bankCountries = {
+    'Nigeria': 'NG', 'Ghana': 'GH', 'Kenya': 'KE', 'Uganda': 'UG',
+    'South Africa': 'ZA', 'Tanzania': 'TZ',
+  };
+  static const _lookupCountries = {'NG', 'GH'};
+  String? get _cc => _bankCountries[_dest.name];
+  bool get _canLookup => _lookupCountries.contains(_cc);
+  final Map<String, List<Map<String, String>>> _bankCache = {};
+  List<Map<String, String>> get _bankList => _bankCache[_cc] ?? const [];
+  bool _bankLoading = false;
+  String? _bankCode;
+  String? _acctName;
+  String? _acctErr;
+  bool _resolving = false;
+  String _lastKey = '';
+
+  Future<Map<String, dynamic>> _call(Map<String, dynamic> body) async {
+    try {
+      final res = await Supabase.instance.client.functions.invoke('bank-api', body: body);
+      final d = res.data;
+      if (d is Map) return Map<String, dynamic>.from(d);
+    } catch (_) {}
+    return {'ok': false, 'error': 'Could not reach the server. Check your connection and try again.'};
+  }
+
+  void _onDestChanged() {
+    _bank.clear();
+    _bankCode = null;
+    _acctName = null;
+    _acctErr = null;
+    _resolving = false;
+    _lastKey = '';
+    if (_name.text.isNotEmpty) _name.clear();
+  }
+
+  Future<void> _loadBanks() async {
+    final cc = _cc;
+    if (cc == null || _bankCache.containsKey(cc)) return;
+    setState(() => _bankLoading = true);
+    final r = await _call({'action': 'banks', 'country': cc});
+    if (!mounted) return;
+    final list = <Map<String, String>>[];
+    if (r['ok'] == true) {
+      for (final b in (r['banks'] as List? ?? const [])) {
+        if (b is Map) list.add({'name': '${b['name']}', 'code': '${b['code']}'});
+      }
+    }
+    setState(() {
+      _bankLoading = false;
+      if (list.isNotEmpty) _bankCache[cc] = list;
+    });
+  }
+
+  Future<void> _resolve() async {
+    final acct = _account.text.trim();
+    final code = _bankCode;
+    final cc = _cc;
+    final okLen = cc == 'NG' ? RegExp(r'^\d{10}$').hasMatch(acct) : acct.length >= 5;
+    if (!_canLookup || cc == null || code == null || !okLen) {
+      _lastKey = '';
+      if (_acctName != null || _acctErr != null || _resolving) {
+        setState(() {
+          _acctName = null;
+          _acctErr = null;
+          _resolving = false;
+          _name.clear();
+        });
+      }
+      return;
+    }
+    final key = '$cc|$code|$acct';
+    if (key == _lastKey) return;
+    _lastKey = key;
+    setState(() {
+      _resolving = true;
+      _acctName = null;
+      _acctErr = null;
+    });
+    final r = await _call({'action': 'resolve', 'country': cc, 'bank_code': code, 'account_number': acct});
+    if (!mounted || key != _lastKey) return;
+    setState(() {
+      _resolving = false;
+      if (r['ok'] == true) {
+        _acctName = '${r['account_name']}';
+        _name.text = _acctName!;
+      } else {
+        _acctErr = '${r['error'] ?? 'We could not verify that account.'}';
+      }
+    });
+  }
+
+  Future<void> _chooseBank() async {
+    final list = _bankList;
+    if (list.isEmpty) return;
+    final names = list.map((b) => b['name']!).toList();
+    final pick = await pickFromList(context, 'Choose a bank', names);
+    if (pick == null || !mounted) return;
+    final m = list.firstWhere((b) => b['name'] == pick, orElse: () => const {});
+    setState(() {
+      _bank.text = pick;
+      _bankCode = m['code'];
+      _lastKey = '';
+    });
+    _resolve();
+  }
+
   double get _sendAmount => double.tryParse(_amount.text.trim()) ?? 0;
   double get _receiveAmount => _sendAmount / _unitsPerDest;
 
   @override
   void dispose() {
+    _account.removeListener(_resolve);
     _name.dispose();
     _account.dispose();
     _bank.dispose();
@@ -131,7 +246,13 @@ class _InternationalTransferPageState extends State<InternationalTransferPage> {
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
       builder: (_) => _DestPicker(dests: _avail),
     );
-    if (d != null) setState(() => _dest = d);
+    if (d != null) {
+      setState(() {
+        _dest = d;
+        _onDestChanged();
+      });
+      _loadBanks();
+    }
   }
 
   void _rateInfo() {
@@ -150,9 +271,10 @@ class _InternationalTransferPageState extends State<InternationalTransferPage> {
   }
 
   Future<void> _continue() async {
-    if (_name.text.trim().isEmpty) return _msg('Enter the recipient\'s full name');
     if (_account.text.trim().length < 5) return _msg('Enter a valid account number or IBAN');
-    if (_bank.text.trim().isEmpty) return _msg('Enter the recipient bank');
+    if (_bank.text.trim().isEmpty) return _msg('Choose or enter the recipient bank');
+    if (_cc == 'NG' && _acctName == null) return _msg('We need to verify the account name first. Check the account number and bank.');
+    if (_name.text.trim().isEmpty) return _msg('Enter the recipient\'s full name');
     if (_sendAmount <= 0) return _msg('Enter the amount you want to send');
 
     final ok = await showConfirmSheet(
@@ -533,9 +655,86 @@ class _InternationalTransferPageState extends State<InternationalTransferPage> {
           const Text('Recipient details',
               style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
           const SizedBox(height: 12),
-          input(Icons.person_outline, 'Recipient full name', _name),
-          input(Icons.credit_card, 'Bank / account number or IBAN', _account),
-          input(Icons.account_balance, 'Recipient bank', _bank, trailing: Icons.search),
+          input(Icons.credit_card, 'Account number or IBAN', _account),
+          if (_bankList.isNotEmpty)
+            GestureDetector(
+              onTap: _chooseBank,
+              child: Container(
+                height: 54,
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration: _inputBox(),
+                child: Row(
+                  children: [
+                    const Icon(Icons.account_balance, color: Color(0xFF9FB0B5), size: 24),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        _bank.text.isEmpty ? 'Choose recipient bank' : _bank.text,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: _bank.text.isEmpty ? const Color(0xFF7D8D92) : Colors.white,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ),
+                    const Icon(Icons.search, color: Color(0xFF9FB0B5), size: 24),
+                  ],
+                ),
+              ),
+            )
+          else if (_bankLoading)
+            Container(
+              height: 54,
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: _inputBox(),
+              child: const Row(
+                children: [
+                  Icon(Icons.account_balance, color: Color(0xFF9FB0B5), size: 24),
+                  SizedBox(width: 14),
+                  Expanded(child: Text('Loading banks...', style: TextStyle(color: Color(0xFF7D8D92), fontSize: 16))),
+                  SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: _green)),
+                ],
+              ),
+            )
+          else
+            input(Icons.account_balance, 'Recipient bank', _bank, trailing: Icons.search),
+          if (_cc == 'NG' || _acctName != null || _resolving)
+            Container(
+              height: 54,
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: _inputBox(),
+              child: Row(
+                children: [
+                  Icon(_acctName != null ? Icons.verified_outlined : Icons.person_outline,
+                      color: _acctName != null ? _green : const Color(0xFF9FB0B5), size: 24),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      _resolving
+                          ? 'Checking account name...'
+                          : (_acctName ?? _acctErr ?? 'Account name appears here'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: _acctName != null
+                            ? Colors.white
+                            : (_acctErr != null ? const Color(0xFFFF6B6B) : const Color(0xFF7D8D92)),
+                        fontSize: _acctName != null ? 16 : 14,
+                        fontWeight: _acctName != null ? FontWeight.w600 : FontWeight.w400,
+                      ),
+                    ),
+                  ),
+                  if (_resolving)
+                    const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: _green)),
+                ],
+              ),
+            )
+          else
+            input(Icons.person_outline, 'Recipient full name', _name),
         ],
       ),
     );
