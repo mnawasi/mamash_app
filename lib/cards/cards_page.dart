@@ -180,7 +180,7 @@ class _CardsPageState extends State<CardsPage> {
     final page = '''<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>body{background:#08201D;color:#fff;font-family:sans-serif;margin:0;padding:18px}
 .l{color:#9CC7C0;font-size:13px;margin-top:16px}.v{background:#E8F3F1;border-radius:10px;padding:0 12px;font-size:22px;min-height:36px}.v iframe{height:34px;width:100%;border:0}#e{color:#ffb4a8;margin-top:14px}#d{color:#6f9a93;font-size:11px;margin-top:12px;word-break:break-all}</style>
-<script src="${r['script_url']}"></script></head><body>
+</head><body>
 <div class="l">Card number</div><div class="v" id="num"></div>
 <div class="l">CVV</div><div class="v" id="cvv"></div>
 <div id="e"></div><div id="d"></div>
@@ -200,8 +200,16 @@ function go(id, path, sel){
     q.render('#'+id); log(id + ' render called; sp=' + Object.keys(sp).join(',') + ' q=' + Object.keys(q).join(','));
   } catch(err){ fail(String(err && err.message || err)); }
 }
-if (typeof SecureProxy === 'undefined') { fail('(viewer script did not load)'); }
-else { go('num','number','data.number'); go('cvv','cvv2','data.cvv2'); }
+var t0 = Date.now();
+function since(){ return ((Date.now() - t0) / 1000).toFixed(1) + 's'; }
+log('viewer-v4 page up');
+function start(){ log('script loaded ' + since()); if (typeof SecureProxy === 'undefined') { fail('(viewer script did not load)'); } else { go('num','number','data.number'); go('cvv','cvv2','data.cvv2'); } }
+var sc = document.createElement('script');
+sc.onload = start;
+sc.onerror = function(){ log('script load FAILED ' + since()); fail('(could not download the viewer)'); };
+sc.src = ${jsonEncode(r['script_url'])};
+document.head.appendChild(sc);
+setTimeout(function(){ if (typeof SecureProxy === 'undefined') log('script still loading after 8s'); }, 8000);
 setTimeout(function(){ log('viewer-v2 after 3s: iframes num=' + document.querySelectorAll('#num iframe').length + ' cvv=' + document.querySelectorAll('#cvv iframe').length + ' tokenLen=' + String(tok).length + ' vault=' + vault + ' probe=' + JSON.stringify(probe) + ' origin=' + location.origin + ' viewer-v3 frames=' + Array.prototype.map.call(document.querySelectorAll('iframe'), function(f){ return f.src.slice(0, 90); }).join(' ; ')); }, 3000);
 </script></body></html>''';
     final dbg = ValueNotifier<String>('');
